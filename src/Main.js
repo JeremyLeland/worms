@@ -6,6 +6,34 @@ import * as Collisions from '../src/common/Collisions.js';
 import { KeyInput } from '../src/common/KeyInput.js';
 import { vec2 } from '../lib/gl-matrix.js';
 
+const Gravity = 0.0005;
+const PlayerMoveSpeed = 0.03;
+const PlayerJumpSpeed = 0.12;
+const PlayerRopeNudgeSpeed = 0.001;
+const PlayerRopeLengthSpeed = 0.075;
+const PlayerDigDistance = 2;
+const PlayerMaxHealth = 100;
+
+const MoveMaxSlope = 1;
+const GroundSnapDist = 1;
+
+const BulletSpeed = 0.5;
+const BulletRecoil = 0.01;
+const BulletImpactForce = 0.05;
+const BulletDamage = 10;
+
+const RifleShots = 10;
+const RifleShootDelay = 150;
+const RifleReloadDelay = 2000;
+
+const CasingSpeed = 0.1;
+const CasingRotSpeed = 0.02;
+
+const RopeSpeed = 0.4;
+const RopeSpringConstant = 0.0001;
+const RopeSpringDamping = 0.01;     // Critical Damping: 2 * sqrt( k * m ), trying 0.5 * critical damping
+const RopeSwingDamping = 0.001;
+
 const Terrain = {
   Empty: 0,
   Dirt: 1,
@@ -57,7 +85,7 @@ function createPlayer( vals ) {
     //   pos: [ 100, 0 ],
     //   length: 50,
     // },
-    health: 100,
+    health: PlayerMaxHealth,
     radius: 8,
     color: 'gray',
 
@@ -86,32 +114,6 @@ function createPlayer( vals ) {
 };
 
 const debugInfo = {};
-
-const Gravity = 0.0005;
-const PlayerMoveSpeed = 0.03;
-const PlayerJumpSpeed = 0.12;
-const PlayerRopeNudgeSpeed = 0.001;
-const PlayerRopeLengthSpeed = 0.075;
-const PlayerDigDistance = 2;
-
-const MoveMaxSlope = 1;
-const GroundSnapDist = 1;
-
-const BulletSpeed = 0.5;
-const BulletRecoil = 0.01;
-const BulletImpactForce = 0.05;
-
-const RifleShots = 10;
-const RifleShootDelay = 150;
-const RifleReloadDelay = 2000;
-
-const CasingSpeed = 0.1;
-const CasingRotSpeed = 0.02;
-
-const RopeSpeed = 0.4;
-const RopeSpringConstant = 0.0001;
-const RopeSpringDamping = 0.01;     // Critical Damping: 2 * sqrt( k * m ), trying 0.5 * critical damping
-const RopeSwingDamping = 0.001;
 
 const mousePos = [ 20.4, 20 ];
 
@@ -234,22 +236,24 @@ gameCanvas.update = ( dt ) => {
       let hit = Worms.getMapHit( map, entity, timeLeft );
 
       if ( entity.type === 'bullet' ) {
-        // TODO: Make more general, move to Worms.js?
-        const player2HitTime = Collisions.timeToCircleHitCircle(
-          ...entity.pos, ...entity.vel, entity.radius,
-          ...player2.pos, ...player2.vel, player2.radius,
-        );
+        if ( player2.health > 0 ) {
+          // TODO: Make more general, move to Worms.js?
+          const player2HitTime = Collisions.timeToCircleHitCircle(
+            ...entity.pos, ...entity.vel, entity.radius,
+            ...player2.pos, ...player2.vel, player2.radius,
+          );
 
-        if ( player2HitTime < timeLeft && player2HitTime < hit.time ) {
-          console.log( 'bullet hit player 2' );
+          if ( player2HitTime < timeLeft && player2HitTime < hit.time ) {
+            console.log( 'bullet hit player 2' );
 
-          vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, player2HitTime );
+            vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, player2HitTime );
+            vec2.scaleAndAdd( player2.vel, player2.vel, entity.vel, BulletImpactForce );
 
-          vec2.scaleAndAdd( player2.vel, player2.vel, entity.vel, BulletImpactForce );
+            entity.health = 0;
+            player2.health -= BulletDamage;
 
-          entity.health = 0;
-
-          break;
+            break;
+          }
         }
       }
 
@@ -501,6 +505,23 @@ gameCanvas.draw = ( ctx ) => {
   // ctx.shadowBlur = 0;
 
   // ctx.drawImage( shadowLayerImage, 0, 0 );
+
+  drawBar( ctx, [ 2, 2, 100, 5 ], player2.health / PlayerMaxHealth, '#0f08' );
+
+  const weaponValue = player.weapon.isReloading ?
+    1 - ( player.weapon.delay / RifleReloadDelay ) : player.weapon.shotsLeft / RifleShots;
+
+  drawBar( ctx, [ 104, 2, 100, 5 ], weaponValue, '#0af8' );
+}
+
+function drawBar( ctx, bounds, value, fillStyle ) {
+
+  value = Math.max( 0, Math.min( 1, value ) );
+
+  ctx.fillStyle = fillStyle;
+  ctx.fillRect( bounds[ 0 ], bounds[ 1 ], bounds[ 2 ] * value, bounds[ 3 ] );
+  ctx.strokeStyle = 'white';
+  ctx.strokeRect( ...bounds );
 }
 
 

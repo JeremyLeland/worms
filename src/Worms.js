@@ -56,18 +56,18 @@ export function drawEntities( ctx, entities ) {
       ctx.restore();
     }
     else if ( entity.type === 'bullet' ) {
-      // Debug the bullet pos
-      // if ( entity.health > 0 ) {
-      //   ctx.fillStyle = 'white';
-      //   Util.drawPoint( ctx, entity.pos, entity.radius );
-      // }
-
       if ( entity.trail ) {
         // Debug the trail points
         // entity.trail.forEach( p => Util.drawPoint( ctx, p, 1 ) );
 
         ctx.fillStyle = '#fff9';
         drawTrail( ctx, entity.trail, entity.radius, BulletTrailLife );
+      }
+
+      // Debug the bullet pos
+      if ( entity.health > 0 ) {
+        ctx.fillStyle = 'white';
+        Util.drawPoint( ctx, entity.pos, entity.radius );
       }
     }
     else if ( entity.type === 'casing' ) {
