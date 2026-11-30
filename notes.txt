@@ -1,3 +1,6 @@
+11/30:
+  - Move some code into Worms.js so we can make more one-off tests using world update code
+
 11/25:
   - Enemy bot we can shoot at for practice
     - Eventually it'll need to move and shoot back

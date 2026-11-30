@@ -4,138 +4,428 @@ import * as Util from '../src/common/Util.js';
 
 import { vec2 } from '../lib/gl-matrix.js';
 
-const GunLength = 12;
-const GunHeight = 2;
+export const Gravity = 0.0005;
+export const PlayerMoveSpeed = 0.03;
+export const PlayerJumpSpeed = 0.12;
+export const PlayerRopeNudgeSpeed = 0.001;
+export const PlayerRopeLengthSpeed = 0.075;
+export const PlayerDigDistance = 2;
+export const PlayerMaxHealth = 100;
 
+export const MoveMaxSlope = 1;
+export const GroundSnapDist = 1;
+
+export const GunLength = 12;
+export const GunHeight = 2;
+
+export const BulletSpeed = 0.5;
+export const BulletRecoil = 0.01;
+export const BulletImpactForce = 0.05;
+export const BulletDamage = 10;
 export const BulletTrailLife = 150;
 
-export function drawEntities( ctx, entities ) {
-  entities.forEach( entity => {
-    if ( entity.type === 'player' ) {
-      if ( entity.rope ) {
-        drawRope( ctx, entity.pos, entity.rope.pos );
+export const RifleShots = 10;
+export const RifleShootDelay = 150;
+export const RifleReloadDelay = 2000;
+
+export const CasingSpeed = 0.1;
+export const CasingRotSpeed = 0.02;
+
+export const RopeSpeed = 0.4;
+export const RopeSpringConstant = 0.0001;
+export const RopeSpringDamping = 0.01;     // Critical Damping: 2 * sqrt( k * m ), trying 0.5 * critical damping
+export const RopeSwingDamping = 0.001;
+
+export const Terrain = {
+  Empty: 0,
+  Dirt: 1,
+  Rock: 2,
+};
+
+
+export function createPlayer( vals ) {
+  const player = {
+    type: 'player',
+    // id: 'player1',
+    pos: [ 0, 0 ],
+    vel: [ 0, 0 ],
+    // rope: {
+    //   pos: [ 100, 0 ],
+    //   length: 50,
+    // },
+    health: PlayerMaxHealth,
+    radius: 8,
+    color: 'gray',
+
+    weapon: {
+      type: 'rifle',
+      shotsLeft: 10,
+      delay: 0,
+      isReloading: false,
+    },
+
+    lookAngle: 0,
+
+    isMovingUp: false,
+    isMovingLeft: false,
+    isMovingDown: false,
+    isMovingRight: false,
+    isJumping: false,
+    isShooting: false,
+    isShootingRope: false,
+    isDigging: false,
+  }
+
+  Object.assign( player, vals );
+
+  return player;
+};
+
+
+//
+// Update
+//
+
+export function update( world, dt ) {
+  const newEntities = [];
+
+  world.entities.forEach( entity => {
+
+    if ( entity.health <= 0 ) {
+      return;
+    }
+
+    //
+    // Forces
+    //
+    const forces = vec2.fromValues( 0, Gravity );
+
+
+    // Rope forces
+    if ( entity.rope ) {
+
+      //
+      // Swing left or right
+      //
+
+      if ( entity.isMovingLeft ) {
+        entity.vel[ 0 ] -= PlayerRopeNudgeSpeed;
+      }
+      else if ( entity.isMovingRight ) {
+        entity.vel[ 0 ] += PlayerRopeNudgeSpeed;
       }
 
-      ctx.save(); {
-        ctx.translate( ...entity.pos );
+      //
+      // Change rope length
+      //
+      let ropeSpeed = 0;
 
-        ctx.fillStyle = entity.color;
-        ctx.beginPath();
-        ctx.arc( 0, 0, entity.radius, 0, Math.PI * 2 );
-        ctx.fill();
+      // TODO: Use tanh here to deal with cases where we are close to min/max length?
+      if ( entity.isMovingUp && entity.rope.length > 10 ) {
+        ropeSpeed = -PlayerRopeLengthSpeed;
+      }
+      else if ( entity.isMovingDown && entity.rope.length < 200 ) {
+        ropeSpeed = PlayerRopeLengthSpeed;
+      }
 
-        // ctx.save(); {
-          // ctx.rotate( entity.lookAngle );
+      entity.rope.length += ropeSpeed * dt;
 
-          const isFacingLeft = Math.PI / 2 < Math.abs( entity.lookAngle );
+      //
+      // Apply rope forces
+      //
 
-          if ( isFacingLeft ) {
-            ctx.scale( -1, 1 );
-            ctx.rotate( Math.PI - entity.lookAngle );
+      const ropeVec = vec2.subtract( [], entity.pos, entity.rope.pos );
+      const ropeDist = vec2.length( ropeVec );
+
+      if ( ropeDist > 0 ) {
+        const ropeDir = vec2.scale( [], ropeVec, 1 / ropeDist );  // cheaper than normalize?
+
+        const velocityAlongRope = vec2.dot( entity.vel, ropeDir );
+        const radialError = velocityAlongRope - ropeSpeed;
+
+        if ( ropeDist > entity.rope.length ) {
+          // Damped spring: F = -kx - cv
+          const displacement = Math.max( 0, ropeDist - entity.rope.length );
+          const springForce = -RopeSpringConstant * displacement - RopeSpringDamping * radialError;
+
+          vec2.scaleAndAdd( forces, forces, ropeDir, springForce );
+        }
+
+        const radialVelocity = vec2.scale( [], ropeDir, velocityAlongRope );    // TODO: or radialError?
+        const tangentialVelocity = vec2.subtract( [], entity.vel, radialVelocity );
+
+        vec2.scaleAndAdd( forces, forces, tangentialVelocity, -RopeSwingDamping );
+      }
+    }
+
+    // TODO: Need to figure out how to stop moving in the air without messing up other movement
+    // if ( entity.type === 'player' && entity.rope === undefined ) {
+    //   if ( entity.isMovingLeft ) {
+    //     entity.vel[ 0 ] = -PlayerMoveSpeed;
+    //   }
+    //   else if ( entity.isMovingRight ) {
+    //     entity.vel[ 0 ] = PlayerMoveSpeed;
+    //   }
+    //   else {
+    //     entity.vel[ 0 ] = 0;
+    //   }
+    // }
+
+
+    vec2.scaleAndAdd( entity.vel, entity.vel, forces, dt );
+
+
+    //
+    // Movement
+    //
+
+    let timeLeft = dt;
+
+    for ( let step = 0; step < 2; step ++ ) {
+
+      let hit = getMapHit( world.map, entity, timeLeft );
+
+      if ( entity.type === 'bullet' ) {
+
+        // TODO: Make more general for all players
+        const player2 = world.entities.find( e => e.id === 'player2' );
+
+        if ( player2?.health > 0 ) {
+          const player2HitTime = Collisions.timeToCircleHitCircle(
+            ...entity.pos, ...entity.vel, entity.radius,
+            ...player2.pos, ...player2.vel, player2.radius,
+          );
+
+          if ( player2HitTime < timeLeft && player2HitTime < hit.time ) {
+            console.log( 'bullet hit player 2' );
+
+            vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, player2HitTime );
+            vec2.scaleAndAdd( player2.vel, player2.vel, entity.vel, BulletImpactForce );
+
+            entity.health = 0;
+            player2.health -= BulletDamage;
+
+            break;
           }
-          else {
-            ctx.rotate( entity.lookAngle );
+        }
+      }
+
+
+      if ( hit.time < timeLeft ) {
+        vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, hit.time );
+        timeLeft -= hit.time;
+
+        //
+        // Some bullets immediately die (so skip everything else)
+        //
+        if ( entity.type === 'bullet' ) {
+          entity.health = 0;
+
+          // TODO: Should these changes be made outside the update?
+          MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius * 4, Terrain.Empty );
+
+          break;
+        }
+
+        const groundNormal = vec2.sub( [], entity.pos, hit.pos );
+        vec2.normalize( groundNormal, groundNormal );
+
+        const normalVelocity = vec2.dot( entity.vel, groundNormal );
+
+        if ( normalVelocity < 0 ) {
+          vec2.scaleAndAdd( entity.pos, hit.pos, groundNormal, entity.radius );
+          vec2.scaleAndAdd( entity.vel, entity.vel, groundNormal, -normalVelocity );
+        }
+
+        //
+        // Players can walk on ground instead of roll
+        //
+        if ( entity.type === 'player' ) {
+          const slope = Math.atan2( groundNormal[ 0 ], -groundNormal[ 1 ] );
+
+          if ( Math.abs( slope ) < MoveMaxSlope ) {
+            const moveDir = entity.isMovingLeft ? -1 : entity.isMovingRight ? 1 : 0;
+
+            const moveVec = [ -moveDir * groundNormal[ 1 ], moveDir * groundNormal[ 0 ] ];
+            vec2.scale( entity.vel, moveVec, PlayerMoveSpeed );
+
+            // Just go ahead and walk, then back us out of the ground
+            // Feels inelegant, but seems to work for now
+            vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, timeLeft );
+            timeLeft = 0;
+
+            const touch = getTouch( world.map, entity, GroundSnapDist );
+
+            if ( touch.pos ) {
+              // Snap to ground
+              const groundNormal = vec2.sub( [], entity.pos, touch.pos );
+              vec2.normalize( groundNormal, groundNormal );
+
+              const normalVelocity = vec2.dot( entity.vel, groundNormal );
+
+              if ( normalVelocity < 0 ) {
+                vec2.scaleAndAdd( entity.pos, touch.pos, groundNormal, entity.radius );
+                vec2.scaleAndAdd( entity.vel, entity.vel, groundNormal, -normalVelocity );
+              }
+            }
+
+
+            if ( entity.isJumping ) {
+              entity.vel[ 1 ] = -PlayerJumpSpeed;
+            }
           }
+        }
 
-          ctx.fillStyle = 'lightgray';
-          ctx.fillRect( 0, -GunHeight / 2, GunLength, GunHeight );
+        //
+        // Collision response for other entities
+        //
+        if ( entity.type === 'casing' ) {
+          entity.rotVel = 0;
+        }
+        else if ( entity.type === 'rope' ) {
+          entity.health = 0;
 
-          ctx.fillStyle = 'white';
-          ctx.beginPath();
-          ctx.arc( 3, -4, 2, 0, Math.PI * 2 );
-          ctx.fill();
-
-          ctx.fillStyle = 'black';
-          ctx.beginPath();
-          ctx.arc( 3.6, -3.9, 1.3, 0, Math.PI * 2 );
-          ctx.fill();
-
-        // }
-        // ctx.restore();
-      }
-      ctx.restore();
-    }
-    else if ( entity.type === 'bullet' ) {
-      if ( entity.trail ) {
-        // Debug the trail points
-        // entity.trail.forEach( p => Util.drawPoint( ctx, p, 1 ) );
-
-        ctx.fillStyle = '#fff9';
-        drawTrail( ctx, entity.trail, entity.radius, BulletTrailLife );
-      }
-
-      // Debug the bullet pos
-      if ( entity.health > 0 ) {
-        ctx.fillStyle = 'white';
-        Util.drawPoint( ctx, entity.pos, entity.radius );
-      }
-    }
-    else if ( entity.type === 'casing' ) {
-      ctx.save(); {
-        ctx.translate( ...entity.pos );
-        ctx.rotate( entity.rot );
-        ctx.scale( entity.radius, entity.radius );
-
-        ctx.fillStyle = 'tan';
-        ctx.fillRect( -1, -0.5, 2, 1 );
-      }
-      ctx.restore();
-    }
-    else if ( entity.type === 'rope' ) {
-      const parent = entities.find( e => e.id === entity.parentId );
-      if ( parent ) {
-        drawRope( ctx, parent.pos, entity.pos );
-      }
-    }
-  } );
-}
-
-function drawRope( ctx, from, to ) {
-  ctx.fillStyle = ctx.strokeStyle = 'yellow';
-  Util.drawPoint( ctx, to, 1 );
-
-  ctx.lineWidth = 0.4;
-  Util.drawLine( ctx, from, to );
-  // Util.drawLinePixel( ctx, from, to );
-}
-
-function drawTrail( ctx, trail, startRadius, startLife ) {
-  // NOTE: store rightPoints in reverse (so we can draw them in order when completing second half of path)
-    const leftPoints = [];
-    const rightPoints = [];
-
-    for ( let i = 0; i < trail.length; i ++ ) {
-      const part = trail[ i ];
-
-      const normal = [ -part.vel[ 1 ], part.vel[ 0 ] ];
-      vec2.normalize( normal, normal );
-
-      const radius = startRadius * part.life / startLife;
-
-      const left  = vec2.scaleAndAdd( [], part.pos, normal, -radius );
-      const right = vec2.scaleAndAdd( [], part.pos, normal, radius );
-
-      if ( part.life < 0 ) {
-        if ( trail.length > 1 ) {
-
-          // NOTE: Right points are stored in reverse, so use first instead of last
-          const end = Collisions.getLineIntersection( ...left, ...leftPoints.at( -1 ), ...rightPoints.at( 0 ), ...right );
-
-          if ( end ) {
-            leftPoints.push( end );
+          const parent = world.entities.find( e => e.id === entity.parentId );
+          if ( parent ) {
+            parent.rope = {
+              pos: entity.pos,
+              length: vec2.distance( parent.pos, entity.pos ),
+            };
           }
         }
       }
       else {
-        leftPoints.push( left );
-        rightPoints.unshift( right );
+        vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, timeLeft );
+
+        break;
       }
     }
 
-    ctx.beginPath();
-    leftPoints.forEach( p => ctx.lineTo( ...p ) );
-    rightPoints.forEach( p => ctx.lineTo( ...p ) );
-    ctx.fill();
+    if ( entity.rotVel ) {
+      entity.rot += entity.rotVel * dt;
+    }
+
+    if ( entity.trail ) {
+      entity.trail.unshift(
+        {
+          pos: vec2.clone( entity.pos ),
+          vel: vec2.clone( entity.vel ),
+          life: BulletTrailLife,
+        }
+      );
+    }
+
+    if ( entity.weapon ) {
+      if ( entity.weapon.delay > 0 ) {
+        entity.weapon.delay -= dt;
+
+        if ( entity.weapon.delay <= 0 && entity.weapon.isReloading ) {
+          entity.weapon.shotsLeft += RifleShots;
+          entity.weapon.isReloading = false;
+        }
+      }
+    }
+
+    if ( entity.aimPos ) {
+      entity.lookAngle = Math.atan2( entity.aimPos[ 1 ] - entity.pos[ 1 ], entity.aimPos[ 0 ] - entity.pos[ 0 ] );
+    }
+
+
+    //
+    // Other actions
+    //
+    const lookVec = [ Math.cos( entity.lookAngle ), Math.sin( entity.lookAngle ) ];
+
+    if ( entity.isShooting && entity.weapon.delay <= 0 ) {
+      // Bullet first...
+      newEntities.push( {
+        type: 'bullet',
+        pos: vec2.scaleAndAdd( [], entity.pos, lookVec, entity.radius ),
+        vel: vec2.scaleAndAdd( [], entity.vel, lookVec, BulletSpeed ),
+        radius: 1,
+        health: 1,
+        trail: [],
+      } );
+
+      // ...then recoil...
+      vec2.scaleAndAdd( entity.vel, entity.vel, lookVec, -BulletRecoil );
+
+      // ...then casing (so it includes recoil)
+      const isFacingLeft = entity.lookAngle < -Math.PI / 2 || Math.PI / 2 < entity.lookAngle;
+
+      const casingAngle = entity.lookAngle + 2 * ( isFacingLeft ? 1 : -1 );
+      const casingVec = [ Math.cos( casingAngle ), Math.sin( casingAngle ) ];
+
+      newEntities.push( {
+        type: 'casing',
+        pos: vec2.clone( entity.pos ),
+        vel: vec2.scaleAndAdd( [], entity.vel, casingVec, ( 0.75 + 0.5 * Math.random() ) * CasingSpeed ),
+        rot: entity.lookAngle + ( -0.5 + Math.random() ) * 1,
+        rotVel: ( isFacingLeft ? 1 : -1 ) * ( 0.75 + 0.5 * Math.random() ) * CasingRotSpeed,
+        radius: 1,
+        health: 1,
+      } );
+
+      entity.weapon.shotsLeft --;
+      if ( entity.weapon.shotsLeft > 0 ) {
+        entity.weapon.delay += RifleShootDelay;
+      }
+      else {
+        entity.weapon.delay += RifleReloadDelay;
+        entity.weapon.isReloading = true;
+      }
+    }
+
+    if ( entity.isShootingRope ) {
+      delete entity.rope;
+
+      newEntities.push( {
+        type: 'rope',
+        pos: vec2.scaleAndAdd( [], entity.pos, lookVec, entity.radius ),
+        vel: vec2.scale( [], lookVec, RopeSpeed ),
+        rot: 0,
+        rotVel: 0.001,
+        radius: 1,
+        health: 1,
+        parentId: entity.id,
+      } );
+
+      entity.isShootingRope = false;  // one rope per right-click
+    }
+
+    // Jumping cancels rope
+    if ( entity.isJumping && entity.rope ) {
+      delete entity.rope;
+    }
+
+    // TODO: Time delay between digs, like guns?
+    if ( entity.isDigging ) {
+      const digPos = vec2.scaleAndAdd( [], entity.pos, lookVec, PlayerDigDistance );
+      MaskMap.setTerrainCircle( world.map, digPos[ 0 ], digPos[ 1 ], entity.radius * 1.1, Terrain.Empty );
+    }
+  } );
+
+  // Update bullet trails
+  // TODO: Why did I make this separate? Something to do with updating trails after entity is dead?
+  //    - Can I make that a more local limit and keep this as part of loop above?
+  world.entities.forEach( entity => {
+    if ( entity.type === 'bullet' ) {
+      entity.trail.forEach( part => part.life -= dt );
+
+      // Trim old particles (leave one negative life behind to figure out the tail)
+      const firstNegative = entity.trail.findIndex( e => e.life < 0 );
+
+      if ( firstNegative > -1 ) {
+        entity.trail.splice( firstNegative + 1 );
+      }
+    }
+  } );
+
+  // Remove expired entities
+  world.entities = world.entities.filter( e => e.health > 0 || e.trail );
+
+  // Add new entities
+  world.entities.push( ...newEntities );
 }
 
 export function getTouch( map, entity, touchDist, debugCtx ) {
@@ -276,4 +566,137 @@ export function getMapHit( map, entity, dt, debugCtx ) {
   // console.log( ' bestHit = ', bestHit.line );
 
   return bestHit;
+}
+
+//
+// Draw
+//
+
+export function drawEntities( ctx, entities ) {
+  entities.forEach( entity => {
+    if ( entity.type === 'player' ) {
+      if ( entity.rope ) {
+        drawRope( ctx, entity.pos, entity.rope.pos );
+      }
+
+      ctx.save(); {
+        ctx.translate( ...entity.pos );
+
+        ctx.fillStyle = entity.color;
+        ctx.beginPath();
+        ctx.arc( 0, 0, entity.radius, 0, Math.PI * 2 );
+        ctx.fill();
+
+        // ctx.save(); {
+          // ctx.rotate( entity.lookAngle );
+
+          const isFacingLeft = Math.PI / 2 < Math.abs( entity.lookAngle );
+
+          if ( isFacingLeft ) {
+            ctx.scale( -1, 1 );
+            ctx.rotate( Math.PI - entity.lookAngle );
+          }
+          else {
+            ctx.rotate( entity.lookAngle );
+          }
+
+          ctx.fillStyle = 'lightgray';
+          ctx.fillRect( 0, -GunHeight / 2, GunLength, GunHeight );
+
+          ctx.fillStyle = 'white';
+          ctx.beginPath();
+          ctx.arc( 3, -4, 2, 0, Math.PI * 2 );
+          ctx.fill();
+
+          ctx.fillStyle = 'black';
+          ctx.beginPath();
+          ctx.arc( 3.6, -3.9, 1.3, 0, Math.PI * 2 );
+          ctx.fill();
+
+        // }
+        // ctx.restore();
+      }
+      ctx.restore();
+    }
+    else if ( entity.type === 'bullet' ) {
+      if ( entity.trail ) {
+        // Debug the trail points
+        // entity.trail.forEach( p => Util.drawPoint( ctx, p, 1 ) );
+
+        ctx.fillStyle = '#fff9';
+        drawTrail( ctx, entity.trail, entity.radius, BulletTrailLife );
+      }
+
+      // Debug the bullet pos
+      if ( entity.health > 0 ) {
+        ctx.fillStyle = 'white';
+        Util.drawPoint( ctx, entity.pos, entity.radius );
+      }
+    }
+    else if ( entity.type === 'casing' ) {
+      ctx.save(); {
+        ctx.translate( ...entity.pos );
+        ctx.rotate( entity.rot );
+        ctx.scale( entity.radius, entity.radius );
+
+        ctx.fillStyle = 'tan';
+        ctx.fillRect( -1, -0.5, 2, 1 );
+      }
+      ctx.restore();
+    }
+    else if ( entity.type === 'rope' ) {
+      const parent = entities.find( e => e.id === entity.parentId );
+      if ( parent ) {
+        drawRope( ctx, parent.pos, entity.pos );
+      }
+    }
+  } );
+}
+
+function drawRope( ctx, from, to ) {
+  ctx.fillStyle = ctx.strokeStyle = 'yellow';
+  Util.drawPoint( ctx, to, 1 );
+
+  ctx.lineWidth = 0.4;
+  Util.drawLine( ctx, from, to );
+  // Util.drawLinePixel( ctx, from, to );
+}
+
+function drawTrail( ctx, trail, startRadius, startLife ) {
+  // NOTE: store rightPoints in reverse (so we can draw them in order when completing second half of path)
+    const leftPoints = [];
+    const rightPoints = [];
+
+    for ( let i = 0; i < trail.length; i ++ ) {
+      const part = trail[ i ];
+
+      const normal = [ -part.vel[ 1 ], part.vel[ 0 ] ];
+      vec2.normalize( normal, normal );
+
+      const radius = startRadius * part.life / startLife;
+
+      const left  = vec2.scaleAndAdd( [], part.pos, normal, -radius );
+      const right = vec2.scaleAndAdd( [], part.pos, normal, radius );
+
+      if ( part.life < 0 ) {
+        if ( trail.length > 1 ) {
+
+          // NOTE: Right points are stored in reverse, so use first instead of last
+          const end = Collisions.getLineIntersection( ...left, ...leftPoints.at( -1 ), ...rightPoints.at( 0 ), ...right );
+
+          if ( end ) {
+            leftPoints.push( end );
+          }
+        }
+      }
+      else {
+        leftPoints.push( left );
+        rightPoints.unshift( right );
+      }
+    }
+
+    ctx.beginPath();
+    leftPoints.forEach( p => ctx.lineTo( ...p ) );
+    rightPoints.forEach( p => ctx.lineTo( ...p ) );
+    ctx.fill();
 }
