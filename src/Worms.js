@@ -315,6 +315,28 @@ export function update( world, dt ) {
       );
     }
 
+    if ( entity.delay > 0 ) {
+      entity.delay -= dt;
+    }
+
+    if ( entity.type === 'gib' ) {
+      if ( entity.delay <= 0 && entity.bloodLeft > 0 ) {
+        newEntities.push(
+          {
+            type: 'blood',
+            pos: [ ...entity.pos ],
+            vel: [ 0, 0 ],
+            radius: 0.65,
+            health: 1,
+            color: `rgb(${ 200 + Math.random() * 50 }, 0, 0 )`,
+          }
+        );
+
+        entity.delay += 50;
+        entity.bloodLeft --;
+      }
+    }
+
     if ( entity.weapon ) {
       if ( entity.weapon.delay > 0 ) {
         entity.weapon.delay -= dt;
@@ -641,6 +663,32 @@ export function drawEntities( ctx, entities ) {
 
         ctx.fillStyle = 'tan';
         ctx.fillRect( -1, -0.5, 2, 1 );
+      }
+      ctx.restore();
+    }
+    else if ( entity.type === 'blood' ) {
+      ctx.save(); {
+        ctx.translate( ...entity.pos );
+        ctx.rotate( entity.rot );
+        ctx.scale( entity.radius, entity.radius );
+
+        ctx.fillStyle = entity.color;
+        ctx.beginPath();
+        ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    else if ( entity.type === 'gib' ) {
+      ctx.save(); {
+        ctx.translate( ...entity.pos );
+        ctx.rotate( entity.rot );
+        ctx.scale( entity.radius, entity.radius );
+
+        ctx.fillStyle = entity.color;
+        ctx.beginPath();
+        ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
+        ctx.fill();
       }
       ctx.restore();
     }

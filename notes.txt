@@ -1,5 +1,16 @@
+12/1:
+  - Properly generalize the bullet vs worm code (so it's not hardcoded to one of them)
+    - Test with several worms hanging from ropes, should be able to shoot at all of them
+      - Make them bleed when hit and blow up in gibs, to tie it all together
+
 11/30:
-  - Move some code into Worms.js so we can make more one-off tests using world update code
+  - DONE: Move some code into Worms.js so we can make more one-off tests using world update code
+  - Gibs
+    - Make a test that's just a player dangling from a rope, press a button to make it explode in gibs
+    - Or to spawn gibs from [ 20, 20 ] or whatever
+      - Gibs are chunks of player color (flesh? gross) that in turn spawn blood particles
+      - Blood should stay wherever it hits ground (splatter?), while gibs continue to roll
+    - Need common spawn for blood, gib
 
 11/25:
   - Enemy bot we can shoot at for practice
