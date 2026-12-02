@@ -12,6 +12,8 @@ export const PlayerRopeLengthSpeed = 0.075;
 export const PlayerDigDistance = 2;
 export const PlayerMaxHealth = 100;
 
+export const UIPlayerBarHeight = 2;
+
 export const MoveMaxSlope = 1;
 export const GroundSnapDist = 1;
 
@@ -21,7 +23,9 @@ export const GunHeight = 2;
 export const BulletSpeed = 0.5;
 export const BulletRecoil = 0.01;
 export const BulletImpactForce = 0.05;
-export const BulletDamage = 40; //10;
+export const BulletDamage = 15;
+
+export const GibSpeed = 0.15;
 
 const TrailLife = {
   'bullet': 150,
@@ -259,7 +263,7 @@ export function update( world, dt ) {
                 createGib( other ),
                 {
                   pos: vec2.scaleAndAdd( [], other.pos, vec, offset * other.radius ),
-                  vel: vec2.scaleAndAdd( [], other.vel, vec, offset * hitSpeed * 0.25 ),
+                  vel: vec2.scaleAndAdd( [], other.vel, vec, offset * GibSpeed ),
                 }
               )
             );
@@ -690,6 +694,21 @@ export function drawEntities( ctx, entities ) {
       ctx.save(); {
         ctx.translate( ...entity.pos );
 
+        const healthBar = [ -entity.radius, -1 - entity.radius - UIPlayerBarHeight * 2, entity.radius * 2, UIPlayerBarHeight ];
+        const weaponBar = [ -entity.radius, -1 - entity.radius - UIPlayerBarHeight, entity.radius * 2, UIPlayerBarHeight ];
+
+        const healthValue = entity.health / PlayerMaxHealth;
+
+        const hue = Math.max( 0, healthValue * 140 - 20 );
+        const healthColor = `hsl( ${ hue }, 100%, 50% )`;
+
+        drawBar( ctx, healthBar, healthValue, healthColor );
+
+        const weaponValue = entity.weapon.isReloading ?
+          1 - ( entity.weapon.delay / RifleReloadDelay ) : entity.weapon.shotsLeft / RifleShots;
+
+        drawBar( ctx, weaponBar, weaponValue, 'teal' );
+
         ctx.fillStyle = entity.color;
         ctx.beginPath();
         ctx.arc( 0, 0, entity.radius, 0, Math.PI * 2 );
@@ -791,6 +810,16 @@ export function drawEntities( ctx, entities ) {
       }
     }
   } );
+}
+
+function drawBar( ctx, bounds, value, fillStyle ) {
+  value = Math.max( 0, Math.min( 1, value ) );
+
+  ctx.fillStyle = fillStyle;
+  ctx.fillRect( bounds[ 0 ], bounds[ 1 ], bounds[ 2 ] * value, bounds[ 3 ] );
+  ctx.lineWidth = 0.25;
+  ctx.strokeStyle = 'white';
+  ctx.strokeRect( ...bounds );
 }
 
 function drawRope( ctx, from, to ) {
