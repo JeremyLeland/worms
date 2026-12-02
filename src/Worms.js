@@ -22,7 +22,11 @@ export const BulletSpeed = 0.5;
 export const BulletRecoil = 0.01;
 export const BulletImpactForce = 0.05;
 export const BulletDamage = 40; //10;
-export const BulletTrailLife = 150;
+
+const TrailLife = {
+  'bullet': 150,
+  'blood': 50,
+};
 
 export const RifleShots = 10;
 export const RifleShootDelay = 150;
@@ -89,6 +93,7 @@ export function createBlood() {
     radius: 0.2 + Math.random() * 0.55,
     health: 1,
     color: `rgb(${ 150 + Math.random() * 100 }, 0, 0 )`,
+    trail: [],
   };
 }
 
@@ -100,7 +105,7 @@ export function createGib( entity ) {
     radius: 1 + Math.random() * entity.radius / 3,
     health: 1,
     delay: 0,
-    bloodLeft: 10,
+    bloodLeft: 20,
     color: entity.color,
   };
 }
@@ -365,7 +370,7 @@ export function update( world, dt ) {
         {
           pos: vec2.clone( entity.pos ),
           vel: vec2.clone( entity.vel ),
-          life: BulletTrailLife,
+          life: TrailLife[ entity.type ],
         }
       );
     }
@@ -381,7 +386,7 @@ export function update( world, dt ) {
             createBlood(),
             {
               pos: [ ...entity.pos ],
-              vel: [ 0, 0 ],
+              vel: vec2.scaleAndAdd( [], [ 0.05 * ( Math.random() - 0.5 ), 0.05 * (Math.random() - 0.5 ) ], entity.vel, 0.5 ),//[ 0, 0 ],
             }
           )
         );
@@ -481,11 +486,11 @@ export function update( world, dt ) {
     }
   } );
 
-  // Update bullet trails
+  // Update trails
   // TODO: Why did I make this separate? Something to do with updating trails after entity is dead?
   //    - Can I make that a more local limit and keep this as part of loop above?
   world.entities.forEach( entity => {
-    if ( entity.type === 'bullet' ) {
+    if ( entity.trail ) {
       entity.trail.forEach( part => part.life -= dt );
 
       // Trim old particles (leave one negative life behind to figure out the tail)
@@ -727,7 +732,7 @@ export function drawEntities( ctx, entities ) {
         // entity.trail.forEach( p => Util.drawPoint( ctx, p, 1 ) );
 
         ctx.fillStyle = '#fff9';
-        drawTrail( ctx, entity.trail, entity.radius, BulletTrailLife );
+        drawTrail( ctx, entity.trail, entity.radius, TrailLife.bullet );
       }
 
       // Debug the bullet pos
@@ -748,6 +753,12 @@ export function drawEntities( ctx, entities ) {
       ctx.restore();
     }
     else if ( entity.type === 'blood' ) {
+
+      if ( entity.trail ) {
+        ctx.fillStyle = entity.color;
+        drawTrail( ctx, entity.trail, entity.radius, TrailLife.blood );
+      }
+
       ctx.save(); {
         ctx.translate( ...entity.pos );
         ctx.rotate( entity.rot );
