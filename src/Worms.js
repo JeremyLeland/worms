@@ -183,37 +183,52 @@ export function update( world, dt ) {
 
     for ( let step = 0; step < 2; step ++ ) {
 
-      let hit = getMapHit( world.map, entity, timeLeft );
+      let mapHit = getMapHit( world.map, entity, timeLeft );
+      let entityHit = getEntityHit( world.entities, entity, timeLeft );
 
-      if ( entity.type === 'bullet' ) {
+      if ( entityHit.time < timeLeft && entityHit.time < mapHit.time ) {
+        const other = entityHit.entity;
+        console.log( 'bullet hit', other );
 
-        // TODO: Make more general for all players
-        const player2 = world.entities.find( e => e.id === 'player2' );
+        vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, entityHit.time );
+        vec2.scaleAndAdd( other.vel, other.vel, entity.vel, BulletImpactForce );
 
-        if ( player2?.health > 0 ) {
-          const player2HitTime = Collisions.timeToCircleHitCircle(
-            ...entity.pos, ...entity.vel, entity.radius,
-            ...player2.pos, ...player2.vel, player2.radius,
-          );
+        entity.health = 0;
+        other.health -= BulletDamage;
 
-          if ( player2HitTime < timeLeft && player2HitTime < hit.time ) {
-            console.log( 'bullet hit player 2' );
+        // Blood
+        const hitAngle = Math.atan2( entity.pos[ 1 ] - other.pos[ 1 ], entity.pos[ 0 ] - other.pos[ 0 ] );
 
-            vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, player2HitTime );
-            vec2.scaleAndAdd( player2.vel, player2.vel, entity.vel, BulletImpactForce );
+        // console.log( 'hitAngle ', hitAngle );
 
-            entity.health = 0;
-            player2.health -= BulletDamage;
+        for ( let i = 0; i < 10; i ++ ) {
+          const angle = hitAngle + ( Math.random() - 0.5 ) * 0.2;
+          const speed = vec2.length( entity.vel ) * 0.2;
 
-            break;
-          }
+          const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+
+          const blood = {
+            type: 'blood',
+            // pos: vec2.add( [], entity.pos, [ ( Math.random() - 0.5 ) * 2, ( Math.random() - 0.5 ) * 2 ] ),
+            pos: vec2.scaleAndAdd( [], other.pos, vec, ( 0.7 + 0.3 * Math.random() ) * other.radius ),
+            // vel: vec2.scaleAndAdd( [], [ ( Math.random() - 0.5 ) * 0.1, ( Math.random() - 0.5 ) * 0.1 ], entity.vel, -0.2 ),
+            vel: vec2.scale( [], vec, ( 0.7 + 0.3 * Math.random() ) * speed ),
+            radius: 0.2 + Math.random() * 0.55,
+            health: 1,
+            color: `rgb(${ 150 + Math.random() * 100 }, 0, 0 )`,
+          };
+
+          // console.log( 'bleeding', blood );
+
+          newEntities.push( blood );
         }
+
+        break;
       }
 
-
-      if ( hit.time < timeLeft ) {
-        vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, hit.time );
-        timeLeft -= hit.time;
+      if ( mapHit.time < timeLeft ) {
+        vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, mapHit.time );
+        timeLeft -= mapHit.time;
 
         //
         // Some bullets immediately die (so skip everything else)
@@ -227,13 +242,13 @@ export function update( world, dt ) {
           break;
         }
 
-        const groundNormal = vec2.sub( [], entity.pos, hit.pos );
+        const groundNormal = vec2.sub( [], entity.pos, mapHit.pos );
         vec2.normalize( groundNormal, groundNormal );
 
         const normalVelocity = vec2.dot( entity.vel, groundNormal );
 
         if ( normalVelocity < 0 ) {
-          vec2.scaleAndAdd( entity.pos, hit.pos, groundNormal, entity.radius );
+          vec2.scaleAndAdd( entity.pos, mapHit.pos, groundNormal, entity.radius );
           vec2.scaleAndAdd( entity.vel, entity.vel, groundNormal, -normalVelocity );
         }
 
@@ -297,7 +312,7 @@ export function update( world, dt ) {
       else {
         vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, timeLeft );
 
-        break;
+        break;  // did it all in one go, don't need another step
       }
     }
 
@@ -586,6 +601,33 @@ export function getMapHit( map, entity, dt, debugCtx ) {
   }
 
   // console.log( ' bestHit = ', bestHit.line );
+
+  return bestHit;
+}
+
+function getEntityHit( entities, entity ) {
+  let bestHit = {
+    time: Infinity,
+    entity: null,
+  }
+
+  // TODO: Generalize which types of entities can hit which other entities?
+
+  if ( entity.type === 'bullet' ) {
+    entities.forEach( other => {
+      if ( other.type === 'player' && other.health > 0 ) {
+        const hitTime = Collisions.timeToCircleHitCircle(
+          ...entity.pos, ...entity.vel, entity.radius,
+          ...other.pos, ...other.vel, other.radius,
+        );
+
+        if ( 0 < hitTime && hitTime < bestHit.time ) {
+          bestHit.time = hitTime;
+          bestHit.entity = other;
+        }
+      }
+    } );
+  }
 
   return bestHit;
 }

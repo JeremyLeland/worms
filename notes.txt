@@ -1,3 +1,25 @@
+12/2:
+  - Weapons ideas
+    - Missle launcher
+      - Quick, unguided
+      - Slower guided?
+        - Track nearest enemy player
+        - Can be shot down?
+    - Grenade launcher
+      - Skip separate way of throwing explosives for now
+    - Explosives have 
+      - Primary explosion (splash damage, dist from center)
+      - Shrapnel
+    - Rifle
+    - Shotgun
+
+  - NOW: Hanging targets
+    - Blood and gibs
+      - Blood from point of impact, gibs everywhere?
+    - Draw health bar over each player?
+      - At least for debugging purposes
+      
+
 12/1:
   - Properly generalize the bullet vs worm code (so it's not hardcoded to one of them)
     - Test with several worms hanging from ropes, should be able to shoot at all of them

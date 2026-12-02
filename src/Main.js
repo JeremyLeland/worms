@@ -26,10 +26,10 @@ let player = Worms.createPlayer(
   {
     id: 'player1',
     pos: [ 180, 50 ],
-    rope: {
-      pos: [ 150, 0 ],
-      length: 70,
-    },
+    // rope: {
+    //   pos: [ 150, 0 ],
+    //   length: 70,
+    // },
     color: 'green',
   }
 );
@@ -44,8 +44,30 @@ let player2 = Worms.createPlayer(
     color: 'teal',
   }
 );
+let player3 = Worms.createPlayer(
+  {
+    id: 'player2',
+    pos: [ 75, 60 ],
+    rope: {
+      pos: [ 100, 0 ],
+      length: 50,
+    },
+    color: '#739',
+  }
+);
+let player4 = Worms.createPlayer(
+  {
+    id: 'player2',
+    pos: [ 135, 50 ],
+    rope: {
+      pos: [ 150, 0 ],
+      length: 40,
+    },
+    color: '#a32',
+  }
+);
 
-world.entities.push( player, player2 );
+world.entities.push( player, player2, player3, player4 );
 
 
 const backgroundImage = new OffscreenCanvas( world.map.cols, world.map.rows );
@@ -89,7 +111,7 @@ gameCanvas.draw = ( ctx ) => {
 
   // ctx.drawImage( shadowLayerImage, 0, 0 );
 
-  drawBar( ctx, [ 2, 2, 100, 5 ], player2.health / Worms.PlayerMaxHealth, '#0f08' );
+  // drawBar( ctx, [ 2, 2, 100, 5 ], player2.health / Worms.PlayerMaxHealth, '#0f08' );
 
   const weaponValue = player.weapon.isReloading ?
     1 - ( player.weapon.delay / Worms.RifleReloadDelay ) : player.weapon.shotsLeft / Worms.RifleShots;
