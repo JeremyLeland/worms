@@ -21,7 +21,7 @@ export const GunHeight = 2;
 export const BulletSpeed = 0.5;
 export const BulletRecoil = 0.01;
 export const BulletImpactForce = 0.05;
-export const BulletDamage = 10;
+export const BulletDamage = 40; //10;
 export const BulletTrailLife = 150;
 
 export const RifleShots = 10;
@@ -80,6 +80,30 @@ export function createPlayer( vals ) {
 
   return player;
 };
+
+export function createBlood() {
+  return {
+    type: 'blood',
+    pos: [ 0, 0 ],
+    vel: [ 0, 0 ],
+    radius: 0.2 + Math.random() * 0.55,
+    health: 1,
+    color: `rgb(${ 150 + Math.random() * 100 }, 0, 0 )`,
+  };
+}
+
+export function createGib( entity ) {
+  return {
+    type: 'gib',
+    pos: [ 0, 0 ],
+    vel: [ 0, 0 ],
+    radius: 1 + Math.random() * entity.radius / 3,
+    health: 1,
+    delay: 0,
+    bloodLeft: 10,
+    color: entity.color,
+  };
+}
 
 
 //
@@ -188,40 +212,56 @@ export function update( world, dt ) {
 
       if ( entityHit.time < timeLeft && entityHit.time < mapHit.time ) {
         const other = entityHit.entity;
-        console.log( 'bullet hit', other );
+        // console.log( 'bullet hit', other );
 
         vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, entityHit.time );
         vec2.scaleAndAdd( other.vel, other.vel, entity.vel, BulletImpactForce );
 
         entity.health = 0;
-        other.health -= BulletDamage;
 
-        // Blood
+        // Destroy bullet (spray blood)
         const hitAngle = Math.atan2( entity.pos[ 1 ] - other.pos[ 1 ], entity.pos[ 0 ] - other.pos[ 0 ] );
-
-        // console.log( 'hitAngle ', hitAngle );
+        const hitSpeed = vec2.length( entity.vel );
 
         for ( let i = 0; i < 10; i ++ ) {
-          const angle = hitAngle + ( Math.random() - 0.5 ) * 0.2;
-          const speed = vec2.length( entity.vel ) * 0.2;
+          const angle = hitAngle + ( Math.random() - 0.5 ) * 1;
+          const speed = hitSpeed * ( 0.7 + Math.random() * 0.3 ) * 0.2;
 
           const vec = [ Math.cos( angle ), Math.sin( angle ) ];
 
-          const blood = {
-            type: 'blood',
-            // pos: vec2.add( [], entity.pos, [ ( Math.random() - 0.5 ) * 2, ( Math.random() - 0.5 ) * 2 ] ),
-            pos: vec2.scaleAndAdd( [], other.pos, vec, ( 0.7 + 0.3 * Math.random() ) * other.radius ),
-            // vel: vec2.scaleAndAdd( [], [ ( Math.random() - 0.5 ) * 0.1, ( Math.random() - 0.5 ) * 0.1 ], entity.vel, -0.2 ),
-            vel: vec2.scale( [], vec, ( 0.7 + 0.3 * Math.random() ) * speed ),
-            radius: 0.2 + Math.random() * 0.55,
-            health: 1,
-            color: `rgb(${ 150 + Math.random() * 100 }, 0, 0 )`,
-          };
-
-          // console.log( 'bleeding', blood );
-
-          newEntities.push( blood );
+          newEntities.push(
+            Object.assign(
+              createBlood(),
+              {
+                pos: [ ...entity.pos ],
+                vel: vec2.scale( [], vec, ( 0.7 + 0.3 * Math.random() ) * speed ),
+              }
+            )
+          );
         }
+
+        // Possibly destroy player (spread gibs)
+        // check before inflicting damage so we only gib once
+        if ( other.health <= BulletDamage ) {
+          for ( let i = 0; i < 6; i ++ ) {
+            const angle = Math.random() * Math.PI * 2;
+            const offset = 0.5 + 0.5 * Math.random();
+
+            const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+
+            newEntities.push(
+              Object.assign(
+                createGib( other ),
+                {
+                  pos: vec2.scaleAndAdd( [], other.pos, vec, offset * other.radius ),
+                  vel: vec2.scaleAndAdd( [], other.vel, vec, offset * hitSpeed * 0.25 ),
+                }
+              )
+            );
+          }
+        }
+
+        other.health -= BulletDamage;
 
         break;
       }
@@ -337,14 +377,13 @@ export function update( world, dt ) {
     if ( entity.type === 'gib' ) {
       if ( entity.delay <= 0 && entity.bloodLeft > 0 ) {
         newEntities.push(
-          {
-            type: 'blood',
-            pos: [ ...entity.pos ],
-            vel: [ 0, 0 ],
-            radius: 0.65,
-            health: 1,
-            color: `rgb(${ 200 + Math.random() * 50 }, 0, 0 )`,
-          }
+          Object.assign(
+            createBlood(),
+            {
+              pos: [ ...entity.pos ],
+              vel: [ 0, 0 ],
+            }
+          )
         );
 
         entity.delay += 50;

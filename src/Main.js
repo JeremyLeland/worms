@@ -125,6 +125,7 @@ function drawBar( ctx, bounds, value, fillStyle ) {
 
   ctx.fillStyle = fillStyle;
   ctx.fillRect( bounds[ 0 ], bounds[ 1 ], bounds[ 2 ] * value, bounds[ 3 ] );
+  ctx.lineWidth = 0.5;
   ctx.strokeStyle = 'white';
   ctx.strokeRect( ...bounds );
 }

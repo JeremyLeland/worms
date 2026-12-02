@@ -18,6 +18,13 @@
       - Blood from point of impact, gibs everywhere?
     - Draw health bar over each player?
       - At least for debugging purposes
+
+  - Blood looks kinda meh
+    - Would it look better with a trail?
+    - Seems like it either flies way too far or just sorta drops
+  - Particles for when we hit dirt and rocks?
+    - Trails of brown for dirt
+    - Trails of yellow/white for rock? (sparks)
       
 
 12/1:
