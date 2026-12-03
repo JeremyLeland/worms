@@ -1,3 +1,12 @@
+12/3:
+  - If we check against all players in blast radius, we'll "hit" them multiple times
+    - Is this a problem?
+      - Should the shock wave send them out of harms way so they are only damaged once?
+    - Should the explosion be a single instant hit of everything in circle instead?
+      - Seems cleaner
+    - Maybe calculate the damage once, but keep drawing the shockwave?
+
+
 12/2:
   - Weapons ideas
     - Missle launcher
@@ -25,7 +34,22 @@
   - Particles for when we hit dirt and rocks?
     - Trails of brown for dirt
     - Trails of yellow/white for rock? (sparks)
+
+  - Explosions
+    - Exploding bullets for now? (to test it out)
+      - Large explosion (splash)
+        - How to determine damage gradient?
+          - need to track max size somehow, try to do it in way that isn' too repetative
+            - since we're also tracking change of size and timeLeft...how many do we need?
+      - Shrapnel
+      - Timer instead of impact?
       
+  - Clean up draw() function
+    - Special case (rope) near top
+    - Then trans/rot/scale
+    - Then call appropriate member of drawFuncs? Instead of if/else chain?
+      - drawFuncs = { bullet: ( ctx ) => {}, blood: ( ctx ) => {}, etc... }
+    - Explosion can scale a circle of 1 after all, the gradient needs to be normalized 0-1 regardless
 
 12/1:
   - Properly generalize the bullet vs worm code (so it's not hardcoded to one of them)

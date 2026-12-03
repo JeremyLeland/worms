@@ -128,6 +128,40 @@ export function update( world, dt ) {
       return;
     }
 
+    if ( entity.type === 'explosion' ) {
+      // Check against players to do damage (just check once)
+      if ( entity.radius === 0 ) {
+        world.entities.forEach( other => {
+          // TODO: Move other items, not just players -- only damage players?
+          if ( other.type === 'player' && other.health > 0 ) {
+            const diff = vec2.subtract( [], other.pos, entity.pos );
+            const distance = vec2.length( diff );
+
+            const moveVec = vec2.normalize( [], diff );
+
+            if ( distance < entity.maxRadius ) {
+              const power = ( entity.maxRadius - distance ) / entity.maxRadius;
+              const damage = 100 * power;
+
+              other.health -= damage;
+
+              vec2.scaleAndAdd( other.vel, other.vel, moveVec, power );
+            }
+          }
+        } );
+      }
+
+      const radiusLeft = entity.maxRadius - entity.radius;
+      const dRadius = radiusLeft / entity.timeLeft;
+
+      entity.radius += dRadius * dt;
+      entity.timeLeft -= dt;
+
+      // TOOD: Clear map
+
+      return;
+    }
+
     //
     // Forces
     //
@@ -507,7 +541,7 @@ export function update( world, dt ) {
   } );
 
   // Remove expired entities
-  world.entities = world.entities.filter( e => e.health > 0 || e.trail );
+  world.entities = world.entities.filter( e => e.health > 0 || e.timeLeft > 0 || e.trail );
 
   // Add new entities
   world.entities.push( ...newEntities );
@@ -797,6 +831,24 @@ export function drawEntities( ctx, entities ) {
         ctx.scale( entity.radius, entity.radius );
 
         ctx.fillStyle = entity.color;
+        ctx.beginPath();
+        ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    else if ( entity.type === 'explosion' ) {
+      ctx.save(); {
+        ctx.translate( ...entity.pos );
+        ctx.rotate( entity.rot );
+        ctx.scale( entity.radius, entity.radius );
+
+        const grad = ctx.createRadialGradient( 0, 0, 0, 0, 0, 1 );
+        grad.addColorStop( 0, '#0000' );
+        grad.addColorStop( 0.8, '#0000' );
+        grad.addColorStop( 1, '#fa05' );
+
+        ctx.fillStyle = grad;   // TODO: gradient? or don't draw at all and just use this for debugging?
         ctx.beginPath();
         ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
         ctx.fill();
