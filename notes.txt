@@ -5,6 +5,13 @@
     - Should the explosion be a single instant hit of everything in circle instead?
       - Seems cleaner
     - Maybe calculate the damage once, but keep drawing the shockwave?
+  - Break my rule about "all in one function" to have a hitWith helper?
+    - This way, all the ways that cause damage can properly bleed and gib
+    - Maybe make it be "get gibs", so it's not side effecting?
+
+  - Explosions send gibs in direction of explosion, which is sort of what I want
+    - However, if we are hit by a missle, I'd want us to explode in all directions
+      - Will need to revisit this
 
 
 12/2:

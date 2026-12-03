@@ -129,6 +129,9 @@ export function update( world, dt ) {
     }
 
     if ( entity.type === 'explosion' ) {
+      const radiusLeft = entity.maxRadius - entity.radius;
+      const dRadius = radiusLeft / entity.timeLeft;
+
       // Check against players to do damage (just check once)
       if ( entity.radius === 0 ) {
         world.entities.forEach( other => {
@@ -143,16 +146,21 @@ export function update( world, dt ) {
               const power = ( entity.maxRadius - distance ) / entity.maxRadius;
               const damage = 100 * power;
 
+              vec2.scaleAndAdd( other.vel, other.vel, moveVec, power );
+
               other.health -= damage;
 
-              vec2.scaleAndAdd( other.vel, other.vel, moveVec, power );
+              const hitPos = vec2.scaleAndAdd( [], entity.pos, moveVec, distance - other.radius );
+              const hitAngle = Math.atan2( hitPos[ 1 ] - other.pos[ 1 ], hitPos[ 0 ] - other.pos[ 0 ] );
+              const hitSpeed = dRadius;
+
+              console.log( hitPos, hitAngle, hitSpeed );
+
+              newEntities.push( ...getParticlesFromHit( other, hitPos, hitAngle, hitSpeed, damage ) );
             }
           }
         } );
       }
-
-      const radiusLeft = entity.maxRadius - entity.radius;
-      const dRadius = radiusLeft / entity.timeLeft;
 
       entity.radius += dRadius * dt;
       entity.timeLeft -= dt;
@@ -261,50 +269,12 @@ export function update( world, dt ) {
         vec2.scaleAndAdd( other.vel, other.vel, entity.vel, BulletImpactForce );
 
         entity.health = 0;
+        other.health -= BulletDamage;
 
-        // Destroy bullet (spray blood)
         const hitAngle = Math.atan2( entity.pos[ 1 ] - other.pos[ 1 ], entity.pos[ 0 ] - other.pos[ 0 ] );
         const hitSpeed = vec2.length( entity.vel );
 
-        for ( let i = 0; i < 10; i ++ ) {
-          const angle = hitAngle + ( Math.random() - 0.5 ) * 1;
-          const speed = hitSpeed * ( 0.7 + Math.random() * 0.3 ) * 0.2;
-
-          const vec = [ Math.cos( angle ), Math.sin( angle ) ];
-
-          newEntities.push(
-            Object.assign(
-              createBlood(),
-              {
-                pos: [ ...entity.pos ],
-                vel: vec2.scale( [], vec, ( 0.7 + 0.3 * Math.random() ) * speed ),
-              }
-            )
-          );
-        }
-
-        // Possibly destroy player (spread gibs)
-        // check before inflicting damage so we only gib once
-        if ( other.health <= BulletDamage ) {
-          for ( let i = 0; i < 6; i ++ ) {
-            const angle = Math.random() * Math.PI * 2;
-            const offset = 0.5 + 0.5 * Math.random();
-
-            const vec = [ Math.cos( angle ), Math.sin( angle ) ];
-
-            newEntities.push(
-              Object.assign(
-                createGib( other ),
-                {
-                  pos: vec2.scaleAndAdd( [], other.pos, vec, offset * other.radius ),
-                  vel: vec2.scaleAndAdd( [], other.vel, vec, offset * GibSpeed ),
-                }
-              )
-            );
-          }
-        }
-
-        other.health -= BulletDamage;
+        newEntities.push( ...getParticlesFromHit( other, entity.pos, hitAngle, hitSpeed, BulletDamage ) );
 
         break;
       }
@@ -712,6 +682,72 @@ function getEntityHit( entities, entity ) {
   }
 
   return bestHit;
+}
+
+function getParticlesFromHit( entity, hitPos, hitAngle, hitSpeed, damage ) {
+  const newEntities = [];
+
+  // Destroy bullet (spray blood)
+  // const hitAngle = Math.atan2( entity.pos[ 1 ] - other.pos[ 1 ], entity.pos[ 0 ] - other.pos[ 0 ] );
+  // const hitSpeed = vec2.length( entity.vel );
+
+  for ( let i = 0; i < damage; i ++ ) {
+    const angle = hitAngle + ( Math.random() - 0.5 ) * ( 1 + damage / 50 ); // more spread with more damage
+    const speed = hitSpeed * ( 0.7 + Math.random() * 0.3 ) * 0.2;
+
+    const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+
+    newEntities.push(
+      Object.assign(
+        createBlood(),
+        {
+          pos: [ ...hitPos ],
+          vel: vec2.scale( [], vec, ( 0.7 + 0.3 * Math.random() ) * speed ),
+        }
+      )
+    );
+  }
+
+  // Possibly destroy player (spread gibs)
+  // check before inflicting damage so we only gib once
+  // TODO: Did we really need that check? See if we end up with multiple gibbings this way
+  if ( entity.health <= 0 /*BulletDamage*/ ) {
+    for ( let i = 0; i < 50; i ++ ) {
+      const angle = Math.random() * Math.PI * 2;
+      const offset = 0.5 + 0.5 * Math.random();
+
+      const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+
+      newEntities.push(
+        Object.assign(
+          createBlood(),
+          {
+            vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
+            pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
+          }
+        )
+      );
+    }
+
+    for ( let i = 0; i < 6; i ++ ) {
+      const angle = Math.random() * Math.PI * 2;
+      const offset = 0.5 + 0.5 * Math.random();
+
+      const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+
+      newEntities.push(
+        Object.assign(
+          createGib( entity ),
+          {
+            vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
+            pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
+          }
+        )
+      );
+    }
+  }
+
+  return newEntities;
 }
 
 //
