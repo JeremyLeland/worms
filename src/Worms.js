@@ -38,6 +38,7 @@ export const RifleReloadDelay = 2000;
 
 export const CasingSpeed = 0.1;
 export const CasingRotSpeed = 0.02;
+export const CasingLifetime = 5000;
 
 export const RopeSpeed = 0.4;
 export const RopeSpringConstant = 0.0001;
@@ -123,6 +124,10 @@ export function update( world, dt ) {
   const newEntities = [];
 
   world.entities.forEach( entity => {
+
+    if ( entity.timeLeft > 0 ) {
+      entity.timeLeft -= dt;
+    }
 
     if ( entity.health <= 0 ) {
       return;
@@ -452,7 +457,7 @@ export function update( world, dt ) {
         rot: entity.lookAngle + ( -0.5 + Math.random() ) * 1,
         rotVel: ( isFacingLeft ? 1 : -1 ) * ( 0.75 + 0.5 * Math.random() ) * CasingRotSpeed,
         radius: 1,
-        health: 1,
+        timeLeft: CasingLifetime,
       } );
 
       entity.weapon.shotsLeft --;

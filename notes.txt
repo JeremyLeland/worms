@@ -1,3 +1,10 @@
+12/7:
+  - Trails and timeLeft
+    - Debug text in corner to help see how many entities are still around?
+    - Delete trail if there are no entries with life > 0
+    - Use timeLeft instead of health for casings to test it out
+      - Eventually use this for blood (which will have timeLeft and trail presence)
+
 12/3:
   - If we check against all players in blast radius, we'll "hit" them multiple times
     - Is this a problem?
