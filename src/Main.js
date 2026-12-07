@@ -67,7 +67,7 @@ let player4 = Worms.createPlayer(
   }
 );
 
-world.entities.push( player, /*player2, player3, player4*/ );
+world.entities.push( player, player2, player3, player4 );
 
 
 const backgroundImage = new OffscreenCanvas( world.map.cols, world.map.rows );

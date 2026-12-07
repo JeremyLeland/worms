@@ -26,6 +26,9 @@ export const BulletImpactForce = 0.05;
 export const BulletDamage = 15;
 
 export const GibSpeed = 0.15;
+export const GibLifetime = 5000;
+
+export const BloodLifetime = 5000;
 
 const TrailLife = {
   'bullet': 150,
@@ -96,9 +99,9 @@ export function createBlood() {
     pos: [ 0, 0 ],
     vel: [ 0, 0 ],
     radius: 0.2 + Math.random() * 0.55,
-    health: 1,
     color: `rgb(${ 150 + Math.random() * 100 }, 0, 0 )`,
     trail: [],
+    timeLeft: BloodLifetime,
   };
 }
 
@@ -108,10 +111,10 @@ export function createGib( entity ) {
     pos: [ 0, 0 ],
     vel: [ 0, 0 ],
     radius: 1 + Math.random() * entity.radius / 3,
-    health: 1,
     delay: 0,
     bloodLeft: 20,
     color: entity.color,
+    timeLeft: GibLifetime,
   };
 }
 
@@ -379,13 +382,21 @@ export function update( world, dt ) {
     }
 
     if ( entity.trail ) {
-      entity.trail.unshift(
-        {
-          pos: vec2.clone( entity.pos ),
-          vel: vec2.clone( entity.vel ),
-          life: TrailLife[ entity.type ],
-        }
-      );
+
+      // TODO: Only add to trail if actively moving
+      // Need friction to actually slow things down before I check this
+      // if ( vec2.length( entity.vel ) > 0.01 ) {
+      // Use timeLeft for now
+      if ( entity.timeLeft === undefined || entity.timeLeft > 0 ) {
+        entity.trail.unshift(
+          {
+            pos: vec2.clone( entity.pos ),
+            vel: vec2.clone( entity.vel ),
+            life: TrailLife[ entity.type ],
+          }
+        );
+      }
+      // }
     }
 
     if ( entity.delay > 0 ) {

@@ -4,6 +4,14 @@
     - Delete trail if there are no entries with life > 0
     - Use timeLeft instead of health for casings to test it out
       - Eventually use this for blood (which will have timeLeft and trail presence)
+    - Probably easier to just give blood a timeLeft instead of trying to detect if it's moving or not for trails
+      - Could do both
+      - Actually, blood doesn't seem to be slowing down, it just keeps getting blocked by level
+        - Which makes sense, since I don't have any proper friction yet
+        - Just do timeLeft for now, need to really sit down and figure out friction stuff another time
+
+  - Can we add gibs/blood/casings into the level when we remove them?
+    - Draw them into foreground and set their alpha?
 
 12/3:
   - If we check against all players in blast radius, we'll "hit" them multiple times
