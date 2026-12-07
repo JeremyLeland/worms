@@ -13,6 +13,22 @@
     - However, if we are hit by a missle, I'd want us to explode in all directions
       - Will need to revisit this
 
+  - Explosions need to damage walls
+    - Send out a bunch of dirt particles when they do it?
+      - Had considered this with bullets as well
+
+  - Premature perf ideas
+    - Lots of time in drawTail, presumably for all those blood particles
+      - Not much point in maintaining a tail if we aren't moving
+      - Some concept of "time idle" and don't draw tails if time idle?
+  - Best idea is to just reduce particles on screen by having them die off
+
+  - NEXT: Trails and timeLeft
+    - Trails should only add positions if entity is moving
+      - Dead bullets stop moving
+    - Once blood stops moving, trail should wither away to nothing
+    - Only keep an entity alive if it has a trail length greater than 0
+
 
 12/2:
   - Weapons ideas

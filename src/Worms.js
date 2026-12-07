@@ -504,7 +504,11 @@ export function update( world, dt ) {
       // Trim old particles (leave one negative life behind to figure out the tail)
       const firstNegative = entity.trail.findIndex( e => e.life < 0 );
 
-      if ( firstNegative > -1 ) {
+      // ...unless it's the only one left, then the trail is done
+      if ( firstNegative === 0 ) {
+        delete entity.trail;
+      }
+      else if ( firstNegative > 0 ) {
         entity.trail.splice( firstNegative + 1 );
       }
     }

@@ -67,7 +67,7 @@ let player4 = Worms.createPlayer(
   }
 );
 
-world.entities.push( player, player2, player3, player4 );
+world.entities.push( player, /*player2, player3, player4*/ );
 
 
 const backgroundImage = new OffscreenCanvas( world.map.cols, world.map.rows );
@@ -117,6 +117,18 @@ gameCanvas.draw = ( ctx ) => {
     1 - ( player.weapon.delay / Worms.RifleReloadDelay ) : player.weapon.shotsLeft / Worms.RifleShots;
 
   drawBar( ctx, [ 104, 2, 100, 5 ], weaponValue, '#0af8' );
+
+  ctx.font = '6px Arial';
+  ctx.fillStyle = 'white';
+  ctx.shadowColor = 'black';
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 2;
+
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+
+  ctx.fillText( `Entities: ${ world.entities.length }`, 0, 1 );
+  ctx.fillText( `  - Trails: ${ world.entities.filter( e => e.trail ).length }`, 0, 7 );
 }
 
 function drawBar( ctx, bounds, value, fillStyle ) {
