@@ -23,16 +23,22 @@ export const GunHeight = 2;
 export const BulletSpeed = 0.5;
 export const BulletRecoil = 0.01;
 export const BulletImpactForce = 0.05;
-export const BulletDamage = 15;
+export const BulletDamage = 10;
 
 export const GibSpeed = 0.15;
 export const GibLifetime = 5000;
 
 export const BloodLifetime = 5000;
 
+export const BackgroundColor = '#321';
+
+export const DirtColor = 'rgb(200, 100, 20)';
+export const DirtLifetime = 5000;
+
 const TrailLife = {
-  'bullet': 150,
   'blood': 50,
+  'bullet': 150,
+  'dirt': 50,
 };
 
 export const RifleShots = 10;
@@ -105,6 +111,18 @@ export function createBlood() {
   };
 }
 
+export function createDirt() {
+  return {
+    type: 'dirt',
+    pos: [ 0, 0 ],
+    vel: [ 0, 0 ],
+    radius: 0.2 + Math.random() * 0.55,
+    color: DirtColor,
+    trail: [],
+    timeLeft: DirtLifetime,
+  }
+}
+
 export function createGib( entity ) {
   return {
     type: 'gib',
@@ -169,6 +187,10 @@ export function update( world, dt ) {
           }
         } );
       }
+
+      // TODO: Spawn dirt particles around perimeter in places that have dirt
+
+      MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius, Terrain.Empty );
 
       entity.radius += dRadius * dt;
       entity.timeLeft -= dt;
@@ -299,6 +321,11 @@ export function update( world, dt ) {
 
           // TODO: Should these changes be made outside the update?
           MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius * 4, Terrain.Empty );
+
+          const hitAngle = Math.atan2( entity.vel[ 1 ], entity.vel[ 0 ] ) + Math.PI;
+          const hitSpeed = vec2.length( entity.vel );
+
+          newEntities.push( ...getParticlesFromHit( 'dirt', entity.pos, hitAngle, hitSpeed, BulletDamage ) );
 
           break;
         }
@@ -435,6 +462,12 @@ export function update( world, dt ) {
       entity.lookAngle = Math.atan2( entity.aimPos[ 1 ] - entity.pos[ 1 ], entity.aimPos[ 0 ] - entity.pos[ 0 ] );
     }
 
+    if ( entity.type === 'rope' ) {
+      const parent = world.entities.find( e => e.id === entity.parentId );
+      if ( parent ) {
+        vec2.copy( entity.parentPos, parent.pos );
+      }
+    }
 
     //
     // Other actions
@@ -493,6 +526,7 @@ export function update( world, dt ) {
         radius: 1,
         health: 1,
         parentId: entity.id,
+        parentPos: vec2.clone( entity.pos ),
       } );
 
       entity.isShootingRope = false;  // one rope per right-click
@@ -704,6 +738,8 @@ function getEntityHit( entities, entity ) {
   return bestHit;
 }
 
+// TODO: Something less hacky than passing in "dirt" as entity
+
 function getParticlesFromHit( entity, hitPos, hitAngle, hitSpeed, damage ) {
   const newEntities = [];
 
@@ -719,7 +755,7 @@ function getParticlesFromHit( entity, hitPos, hitAngle, hitSpeed, damage ) {
 
     newEntities.push(
       Object.assign(
-        createBlood(),
+        entity === 'dirt' ? createDirt() : createBlood(),
         {
           pos: [ ...hitPos ],
           vel: vec2.scale( [], vec, ( 0.7 + 0.3 * Math.random() ) * speed ),
@@ -731,7 +767,7 @@ function getParticlesFromHit( entity, hitPos, hitAngle, hitSpeed, damage ) {
   // Possibly destroy player (spread gibs)
   // check before inflicting damage so we only gib once
   // TODO: Did we really need that check? See if we end up with multiple gibbings this way
-  if ( entity.health <= 0 /*BulletDamage*/ ) {
+  if ( entity !== 'dirt' && entity.health <= 0 /*BulletDamage*/ ) {
     for ( let i = 0; i < 50; i ++ ) {
       const angle = Math.random() * Math.PI * 2;
       const offset = 0.5 + 0.5 * Math.random();
@@ -776,148 +812,168 @@ function getParticlesFromHit( entity, hitPos, hitAngle, hitSpeed, damage ) {
 
 export function drawEntities( ctx, entities ) {
   entities.forEach( entity => {
-    if ( entity.type === 'player' ) {
-      if ( entity.rope ) {
-        drawRope( ctx, entity.pos, entity.rope.pos );
-      }
-
-      ctx.save(); {
-        ctx.translate( ...entity.pos );
-
-        const healthBar = [ -entity.radius, -1 - entity.radius - UIPlayerBarHeight * 2, entity.radius * 2, UIPlayerBarHeight ];
-        const weaponBar = [ -entity.radius, -1 - entity.radius - UIPlayerBarHeight, entity.radius * 2, UIPlayerBarHeight ];
-
-        const healthValue = entity.health / PlayerMaxHealth;
-
-        const hue = Math.max( 0, healthValue * 140 - 20 );
-        const healthColor = `hsl( ${ hue }, 100%, 50% )`;
-
-        drawBar( ctx, healthBar, healthValue, healthColor );
-
-        const weaponValue = entity.weapon.isReloading ?
-          1 - ( entity.weapon.delay / RifleReloadDelay ) : entity.weapon.shotsLeft / RifleShots;
-
-        drawBar( ctx, weaponBar, weaponValue, 'teal' );
-
-        ctx.fillStyle = entity.color;
-        ctx.beginPath();
-        ctx.arc( 0, 0, entity.radius, 0, Math.PI * 2 );
-        ctx.fill();
-
-        // ctx.save(); {
-          // ctx.rotate( entity.lookAngle );
-
-          const isFacingLeft = Math.PI / 2 < Math.abs( entity.lookAngle );
-
-          if ( isFacingLeft ) {
-            ctx.scale( -1, 1 );
-            ctx.rotate( Math.PI - entity.lookAngle );
-          }
-          else {
-            ctx.rotate( entity.lookAngle );
-          }
-
-          ctx.fillStyle = 'lightgray';
-          ctx.fillRect( 0, -GunHeight / 2, GunLength, GunHeight );
-
-          ctx.fillStyle = 'white';
-          ctx.beginPath();
-          ctx.arc( 3, -4, 2, 0, Math.PI * 2 );
-          ctx.fill();
-
-          ctx.fillStyle = 'black';
-          ctx.beginPath();
-          ctx.arc( 3.6, -3.9, 1.3, 0, Math.PI * 2 );
-          ctx.fill();
-
-        // }
-        // ctx.restore();
-      }
-      ctx.restore();
-    }
-    else if ( entity.type === 'bullet' ) {
-      if ( entity.trail ) {
-        // Debug the trail points
-        // entity.trail.forEach( p => Util.drawPoint( ctx, p, 1 ) );
-
-        ctx.fillStyle = '#fff9';
-        drawTrail( ctx, entity.trail, entity.radius, TrailLife.bullet );
-      }
-
-      // Debug the bullet pos
-      if ( entity.health > 0 ) {
-        ctx.fillStyle = 'white';
-        Util.drawPoint( ctx, entity.pos, entity.radius );
-      }
-    }
-    else if ( entity.type === 'casing' ) {
-      ctx.save(); {
-        ctx.translate( ...entity.pos );
-        ctx.rotate( entity.rot );
-        ctx.scale( entity.radius, entity.radius );
-
-        ctx.fillStyle = 'tan';
-        ctx.fillRect( -1, -0.5, 2, 1 );
-      }
-      ctx.restore();
-    }
-    else if ( entity.type === 'blood' ) {
-
-      if ( entity.trail ) {
-        ctx.fillStyle = entity.color;
-        drawTrail( ctx, entity.trail, entity.radius, TrailLife.blood );
-      }
-
-      ctx.save(); {
-        ctx.translate( ...entity.pos );
-        ctx.rotate( entity.rot );
-        ctx.scale( entity.radius, entity.radius );
-
-        ctx.fillStyle = entity.color;
-        ctx.beginPath();
-        ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-    else if ( entity.type === 'gib' ) {
-      ctx.save(); {
-        ctx.translate( ...entity.pos );
-        ctx.rotate( entity.rot );
-        ctx.scale( entity.radius, entity.radius );
-
-        ctx.fillStyle = entity.color;
-        ctx.beginPath();
-        ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-    else if ( entity.type === 'explosion' ) {
-      ctx.save(); {
-        ctx.translate( ...entity.pos );
-        ctx.rotate( entity.rot );
-        ctx.scale( entity.radius, entity.radius );
-
-        const grad = ctx.createRadialGradient( 0, 0, 0, 0, 0, 1 );
-        grad.addColorStop( 0, '#0000' );
-        grad.addColorStop( 0.8, '#0000' );
-        grad.addColorStop( 1, '#fa05' );
-
-        ctx.fillStyle = grad;   // TODO: gradient? or don't draw at all and just use this for debugging?
-        ctx.beginPath();
-        ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-    else if ( entity.type === 'rope' ) {
-      const parent = entities.find( e => e.id === entity.parentId );
-      if ( parent ) {
-        drawRope( ctx, parent.pos, entity.pos );
-      }
-    }
+    drawEntity( ctx, entity );
   } );
+}
+
+export function drawEntity( ctx, entity ) {
+  if ( entity.type === 'player' ) {
+    if ( entity.rope ) {
+      drawRope( ctx, entity.pos, entity.rope.pos );
+    }
+
+    ctx.save(); {
+      ctx.translate( ...entity.pos );
+
+      const healthBar = [ -entity.radius, -1 - entity.radius - UIPlayerBarHeight * 2, entity.radius * 2, UIPlayerBarHeight ];
+      const weaponBar = [ -entity.radius, -1 - entity.radius - UIPlayerBarHeight, entity.radius * 2, UIPlayerBarHeight ];
+
+      const healthValue = entity.health / PlayerMaxHealth;
+
+      const hue = Math.max( 0, healthValue * 140 - 20 );
+      const healthColor = `hsl( ${ hue }, 100%, 50% )`;
+
+      drawBar( ctx, healthBar, healthValue, healthColor );
+
+      const weaponValue = entity.weapon.isReloading ?
+        1 - ( entity.weapon.delay / RifleReloadDelay ) : entity.weapon.shotsLeft / RifleShots;
+
+      drawBar( ctx, weaponBar, weaponValue, 'teal' );
+
+      ctx.fillStyle = entity.color;
+      ctx.beginPath();
+      ctx.arc( 0, 0, entity.radius, 0, Math.PI * 2 );
+      ctx.fill();
+
+      // ctx.save(); {
+        // ctx.rotate( entity.lookAngle );
+
+        const isFacingLeft = Math.PI / 2 < Math.abs( entity.lookAngle );
+
+        if ( isFacingLeft ) {
+          ctx.scale( -1, 1 );
+          ctx.rotate( Math.PI - entity.lookAngle );
+        }
+        else {
+          ctx.rotate( entity.lookAngle );
+        }
+
+        ctx.fillStyle = 'lightgray';
+        ctx.fillRect( 0, -GunHeight / 2, GunLength, GunHeight );
+
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc( 3, -4, 2, 0, Math.PI * 2 );
+        ctx.fill();
+
+        ctx.fillStyle = 'black';
+        ctx.beginPath();
+        ctx.arc( 3.6, -3.9, 1.3, 0, Math.PI * 2 );
+        ctx.fill();
+
+      // }
+      // ctx.restore();
+    }
+    ctx.restore();
+  }
+  else if ( entity.type === 'bullet' ) {
+    if ( entity.trail ) {
+      // Debug the trail points
+      // entity.trail.forEach( p => Util.drawPoint( ctx, p, 1 ) );
+
+      ctx.fillStyle = '#fff9';
+      drawTrail( ctx, entity.trail, entity.radius, TrailLife.bullet );
+    }
+
+    // Debug the bullet pos
+    if ( entity.health > 0 ) {
+      ctx.fillStyle = 'white';
+      Util.drawPoint( ctx, entity.pos, entity.radius );
+    }
+  }
+  else if ( entity.type === 'casing' ) {
+    ctx.save(); {
+      ctx.translate( ...entity.pos );
+      ctx.rotate( entity.rot );
+      ctx.scale( entity.radius, entity.radius );
+
+      ctx.fillStyle = 'tan';
+      ctx.fillRect( -1, -0.5, 2, 1 );
+    }
+    ctx.restore();
+  }
+  else if ( entity.type === 'blood' ) {
+
+    if ( entity.trail ) {
+      ctx.fillStyle = entity.color;
+      drawTrail( ctx, entity.trail, entity.radius, TrailLife.blood );
+    }
+
+    ctx.save(); {
+      ctx.translate( ...entity.pos );
+      ctx.rotate( entity.rot );
+      ctx.scale( entity.radius, entity.radius );
+
+      ctx.fillStyle = entity.color;
+      ctx.beginPath();
+      ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  else if ( entity.type === 'dirt' ) {
+
+    if ( entity.trail ) {
+      ctx.fillStyle = entity.color;
+      drawTrail( ctx, entity.trail, entity.radius, TrailLife.dirt );
+    }
+
+    ctx.save(); {
+      ctx.translate( ...entity.pos );
+      ctx.rotate( entity.rot );
+      ctx.scale( entity.radius, entity.radius );
+
+      ctx.fillStyle = entity.color;
+      ctx.beginPath();
+      ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  else if ( entity.type === 'gib' ) {
+    ctx.save(); {
+      ctx.translate( ...entity.pos );
+      ctx.rotate( entity.rot );
+      ctx.scale( entity.radius, entity.radius );
+
+      ctx.fillStyle = entity.color;
+      ctx.beginPath();
+      ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  else if ( entity.type === 'explosion' ) {
+    ctx.save(); {
+      ctx.translate( ...entity.pos );
+      ctx.rotate( entity.rot );
+      ctx.scale( entity.radius, entity.radius );
+
+      const grad = ctx.createRadialGradient( 0, 0, 0, 0, 0, 1 );
+      grad.addColorStop( 0, '#0000' );
+      grad.addColorStop( 0.8, '#0000' );
+      grad.addColorStop( 1, '#fa05' );
+
+      ctx.fillStyle = grad;   // TODO: gradient? or don't draw at all and just use this for debugging?
+      ctx.beginPath();
+      ctx.arc( 0, 0, 1, 0, Math.PI * 2 );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  else if ( entity.type === 'rope' ) {
+    drawRope( ctx, entity.parentPos, entity.pos );
+  }
 }
 
 function drawBar( ctx, bounds, value, fillStyle ) {

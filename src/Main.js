@@ -72,12 +72,12 @@ world.entities.push( player, player2, player3, player4 );
 
 const backgroundImage = new OffscreenCanvas( world.map.cols, world.map.rows );
 const backgroundCtx = backgroundImage.getContext( '2d' );
-backgroundCtx.fillStyle = '#321';
+backgroundCtx.fillStyle = Worms.BackgroundColor;
 backgroundCtx.fillRect( 0, 0, world.map.cols, world.map.rows );
 
 const foregroundImage = new OffscreenCanvas( world.map.cols, world.map.rows );
 const foregroundCtx = foregroundImage.getContext( '2d', { willReadFrequently: true } );
-foregroundCtx.fillStyle = 'rgb(200, 100, 20)';
+foregroundCtx.fillStyle = Worms.DirtColor
 foregroundCtx.fillRect( 0, 0, world.map.cols, world.map.rows );
 
 // const shadowLayerImage = new OffscreenCanvas( world.map.cols, world.map.rows );

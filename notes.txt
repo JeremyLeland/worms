@@ -1,5 +1,20 @@
+12/8:
+  - Dirt particles
+    - Make some when bullets hit a wall
+      - Can get this cheaply from getParticlesFromHit()
+        - Makes them all come from same spot, though
+        - I may want to break this up into some smaller helper functions
+    - Make more in a ring when explosions send out shock wave
+  - DONE: Drawing ropes
+    - Currently depends on finding parent
+      - Breaks my 'draw just this entity' function
+      - I made it 'just this entity' so it could easily be called to draw particles to level foreground
+      - Give the rope the information it needs to draw itself completely?
+        - Update its location in update()?
+
+
 12/7:
-  - Trails and timeLeft
+  - DONE: Trails and timeLeft
     - Debug text in corner to help see how many entities are still around?
     - Delete trail if there are no entries with life > 0
     - Use timeLeft instead of health for casings to test it out
@@ -12,6 +27,25 @@
 
   - Can we add gibs/blood/casings into the level when we remove them?
     - Draw them into foreground and set their alpha?
+      - This would take things in the "level is an image" direction rather than "level is a bunch of lines"
+        - Might be easier to keep map as an image then, instead of the array of numbers
+        - We also haven't addressed multiple colors of dirt, or having rocks
+          - Will need something for rocks
+        - Seems the empty vs dirt vs solid could go in the alpha channel, and we use that for collision
+        - Then draw from r,g,b channels
+          - We'd need to figure out how to serialize/deserialize the image in this case
+        - This seems my more likely direction, but I still sort of want to play with lines
+          - eh. Turning grid to lines will loose some information, and has some weird situations
+
+  - Don't really want to go down those rabbit holes
+  - Lets get back to weapons for now
+    - Explosions still need to damage map
+      - which should result in some more particles
+      - Clear map within radius of shockwave?
+        - as opposed to clearing it all in single instance
+        - can see if it looks better
+    - Have WeaponInfo with the different bullet types, damage, reload times, etc
+      - Give everyone all the weapons for now, change weapons with scroll wheel
 
 12/3:
   - If we check against all players in blast radius, we'll "hit" them multiple times

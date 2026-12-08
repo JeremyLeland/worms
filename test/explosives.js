@@ -114,7 +114,7 @@ document.addEventListener( 'pointerdown', e => {
       pos: pos,
       radius: 0,
       maxRadius: 50,
-      timeLeft: 200,
+      timeLeft: 300,
     }
   );
 
