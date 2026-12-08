@@ -12,10 +12,18 @@
       - Give the rope the information it needs to draw itself completely?
         - Update its location in update()?
 
-  - Have players blow up separately from getting hit by bullets?
+  - DONE: Have players blow up separately from getting hit by bullets?
     - At the end of the update loop, before they are getting removed from list, do the blood and gibbing
     - Then blood/dirt/spark-ing from bullets can be handled separately when bullets hit something
 
+  - If we want particles to match the color of the dirt they hit (including blood, gibs, etc)
+    - we'll need to pull it from the map any
+    - Add a map function to return particles from hit?
+      - Maybe the clearCircle can take an optional array
+        - we can add cleared colors from circle to this array
+          - game could then use this to build particles
+    - maybe it's time to start playing with image based level
+      - new branch!
 
 12/7:
   - DONE: Trails and timeLeft
