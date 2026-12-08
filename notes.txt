@@ -12,6 +12,10 @@
       - Give the rope the information it needs to draw itself completely?
         - Update its location in update()?
 
+  - Have players blow up separately from getting hit by bullets?
+    - At the end of the update loop, before they are getting removed from list, do the blood and gibbing
+    - Then blood/dirt/spark-ing from bullets can be handled separately when bullets hit something
+
 
 12/7:
   - DONE: Trails and timeLeft

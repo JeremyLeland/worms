@@ -564,6 +564,45 @@ export function update( world, dt ) {
     }
   } );
 
+  // Destroy dead players (spread gibs)
+  world.entities.forEach( entity => {
+    if ( entity.type === 'player' && entity.health <= 0 ) {
+      for ( let i = 0; i < 50; i ++ ) {
+        const angle = Math.random() * Math.PI * 2;
+        const offset = 0.5 + 0.5 * Math.random();
+
+        const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+
+        newEntities.push(
+          Object.assign(
+            createBlood(),
+            {
+              vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
+              pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
+            }
+          )
+        );
+      }
+
+      for ( let i = 0; i < 6; i ++ ) {
+        const angle = Math.random() * Math.PI * 2;
+        const offset = 0.5 + 0.5 * Math.random();
+
+        const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+
+        newEntities.push(
+          Object.assign(
+            createGib( entity ),
+            {
+              vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
+              pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
+            }
+          )
+        );
+      }
+    }
+  } );
+
   // Remove expired entities
   world.entities = world.entities.filter( e => e.health > 0 || e.timeLeft > 0 || e.trail );
 
@@ -762,45 +801,6 @@ function getParticlesFromHit( entity, hitPos, hitAngle, hitSpeed, damage ) {
         }
       )
     );
-  }
-
-  // Possibly destroy player (spread gibs)
-  // check before inflicting damage so we only gib once
-  // TODO: Did we really need that check? See if we end up with multiple gibbings this way
-  if ( entity !== 'dirt' && entity.health <= 0 /*BulletDamage*/ ) {
-    for ( let i = 0; i < 50; i ++ ) {
-      const angle = Math.random() * Math.PI * 2;
-      const offset = 0.5 + 0.5 * Math.random();
-
-      const vec = [ Math.cos( angle ), Math.sin( angle ) ];
-
-      newEntities.push(
-        Object.assign(
-          createBlood(),
-          {
-            vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
-            pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
-          }
-        )
-      );
-    }
-
-    for ( let i = 0; i < 6; i ++ ) {
-      const angle = Math.random() * Math.PI * 2;
-      const offset = 0.5 + 0.5 * Math.random();
-
-      const vec = [ Math.cos( angle ), Math.sin( angle ) ];
-
-      newEntities.push(
-        Object.assign(
-          createGib( entity ),
-          {
-            vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
-            pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
-          }
-        )
-      );
-    }
   }
 
   return newEntities;
