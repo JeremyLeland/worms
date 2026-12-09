@@ -33,7 +33,15 @@ export class Level {
   getCols() { return this.#cols; }
   getRows() { return this.#rows; }
 
-  getIndex( x, y ) {
+  drawToCanvas( drawFunc ) {
+    this.#ctx.putImageData( this.#imageData, 0, 0 );
+
+    drawFunc( this.#ctx );
+
+    this.#imageData = this.#ctx.getImageData( 0, 0, this.#cols, this.#rows );
+  }
+
+  #getIndex( x, y ) {
     const col = Math.floor( x );
     const row = Math.floor( y );
 
@@ -42,31 +50,44 @@ export class Level {
     }
   }
 
-  clearCircle( cx, cy, radius, newParticles, particleRatio = 1 ) {
-    const data = this.#imageData.data;
+  #getR( index ) { return this.#imageData.data[ 4 * index     ]; }
+  #getG( index ) { return this.#imageData.data[ 4 * index + 1 ]; }
+  #getB( index ) { return this.#imageData.data[ 4 * index + 2 ]; }
+  #getA( index ) { return this.#imageData.data[ 4 * index + 3 ]; }
 
+  #setA( index, a ) { this.#imageData.data[ 4 * index + 3 ] = a; }
+
+  getTerrain( x, y ) {
+    const index = this.#getIndex( x, y );
+
+    if ( index ) {
+      return this.#getA( index ) === Alpha.Empty ? Alpha.Empty : Alpha.Dirt;
+    }
+  }
+
+  clearCircle( cx, cy, radius, newParticles, particleRatio = 1 ) {
     for ( let y = cy - radius; y < cy + radius; y ++ ) {
       for ( let x = cx - radius; x < cx + radius; x ++ ) {
         if ( Math.hypot( x - cx, y - cy ) < radius ) {
-          const index = this.getIndex( x, y );
+          const index = this.#getIndex( x, y );
 
           // Don't go out of bounds
           if ( index === null )
             continue;
 
-          const a = data[ 4 * index + 3 ];
+          const a = this.#getA( index );
 
           // Only clear dirt
-          if ( a !== Alpha.Dirt )
+          if ( a === Alpha.Empty )
             continue;
 
-          data[ 4 * index + 3 ] = 0;
+          this.#setA( index, Alpha.Empty );
 
           // Create some particles if given a list to add them to
           if ( newParticles && Math.random() <= particleRatio ) {
-            const r = data[ 4 * index     ];
-            const g = data[ 4 * index + 1 ];
-            const b = data[ 4 * index + 2 ];
+            const r = this.#getR( index );
+            const g = this.#getG( index );
+            const b = this.#getB( index );
 
             newParticles.push( {
               pos: [ x, y ],
@@ -81,6 +102,8 @@ export class Level {
 
   draw( ctx ) {
     this.#ctx.putImageData( this.#imageData, 0, 0 );
+
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage( this.#image, 0, 0 );
   }
 }

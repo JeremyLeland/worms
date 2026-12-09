@@ -25,6 +25,17 @@
     - maybe it's time to start playing with image based level
       - new branch!
 
+    - Big reason for the image based level experiment was so I could draw entities to level as they die
+      - and turn them into dirt
+    - Drawing like this affects alpha channel, which throws off attempts to use image as is
+      - Need to track empty/dirt/rock in a separate place?
+        - Would still want to update the dirt alpha when I draw things...
+        - Maybe any alpha > 0 can be dirt, 0 is empty
+        - And then have a separate binary mask for rock?
+          - we shouldn't be drawing over rocks anyway
+
+    - NEXT: See if we can get particle objects to fall and use getTerrain for collision and updates
+
 12/7:
   - DONE: Trails and timeLeft
     - Debug text in corner to help see how many entities are still around?
