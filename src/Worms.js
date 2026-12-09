@@ -180,7 +180,7 @@ export function update( world, dt ) {
               const hitAngle = Math.atan2( hitPos[ 1 ] - other.pos[ 1 ], hitPos[ 0 ] - other.pos[ 0 ] );
               const hitSpeed = dRadius;
 
-              console.log( hitPos, hitAngle, hitSpeed );
+              // console.log( hitPos, hitAngle, hitSpeed );
 
               newEntities.push( ...getParticlesFromHit( other, hitPos, hitAngle, hitSpeed, damage ) );
             }
@@ -189,7 +189,7 @@ export function update( world, dt ) {
       }
 
       const dirtParticles = [];
-      MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius, Terrain.Empty, dirtParticles, 0.5 );
+      MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius, Terrain.Empty, dirtParticles, 0.1 );
 
       dirtParticles.forEach( part => {
         const dirt = Object.assign( createDirt(), part );
@@ -328,17 +328,14 @@ export function update( world, dt ) {
         if ( entity.type === 'bullet' ) {
           entity.health = 0;
 
-          // TODO: Should these changes be made outside the update?
           const dirtParticles = [];
-          MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius * 4, Terrain.Empty, dirtParticles, 0.5 );
+          MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius * 4, Terrain.Empty, dirtParticles, 0.2 );
 
           dirtParticles.forEach( part => {
             const dirt = Object.assign( createDirt(), part );
-            dirt.vel = vec2.scale( [], entity.vel, -0.2 );
+            dirt.vel = vec2.scaleAndAdd( [], [ 0.1 * ( Math.random() - 0.5 ), 0.1 * ( Math.random() - 0.5 ) ], entity.vel, -0.2 );
             newEntities.push( dirt );
           } );
-
-          // newEntities.push( ...getParticlesFromHit( 'dirt', entity.pos, hitAngle, hitSpeed, BulletDamage ) );
 
           break;
         }
