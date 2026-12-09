@@ -54,6 +54,9 @@
   - If I only create blood/dirt/gibs/etc in one place, maybe I don't need separate functions for them
     - Can just make them inline like I did the bullets
     - Especially if I'm going to be combining trails with them
+    - Actually, we make blood in several places, so that's awkward
+    - What if we make it like the gibs, and have them create their own particles?
+      - A missle would be doing this anyway with smoke or whatever
 
 12/8:
   - Dirt particles

@@ -109,6 +109,7 @@ export function createBlood() {
     radius: 0.2 + Math.random() * 0.55,
     color: `rgb(${ 150 + Math.random() * 100 }, 0, 0 )`,
     timeLeft: BloodLifetime,
+    trailId: `bloodTrail${ ++entityIDCounter }`,
   };
 }
 
@@ -120,6 +121,7 @@ export function createDirt() {
     radius: 0.2 + Math.random() * 0.55,
     color: DirtColor,
     timeLeft: DirtLifetime,
+    trailId: `dirtTrail${ ++entityIDCounter }`,
   }
 }
 
@@ -466,12 +468,26 @@ export function update( world, dt ) {
     }
 
     if ( entity.trailId ) {
-      const trail = world.entities.find( e => e.id === entity.trailId );
+      let trail = world.entities.find( e => e.id === entity.trailId );
+
+      if ( !trail ) {
+        trail = {
+          type: 'trail',
+          id: entity.trailId,
+          parts: [],
+          color: entity.color,
+          radius: entity.radius,
+          life: TrailLife[ entity.type ],
+          health: 1,
+        };
+
+        newEntities.push( trail );
+      }
 
       // TODO: Only add to trail if actively moving (or just remove us if we stop moving? maybe that's better)
       // Need friction to actually slow things down before I check this
       // if ( vec2.length( entity.vel ) > 0.01 ) {
-      trail?.parts.unshift(
+      trail.parts.unshift(
         {
           pos: vec2.clone( entity.pos ),
           vel: vec2.clone( entity.vel ),  // TODO: should this be angle instead of vel? do we actually need the vel?
@@ -538,21 +554,11 @@ export function update( world, dt ) {
         vel: vec2.scaleAndAdd( [], entity.vel, lookVec, BulletSpeed ),
         radius: 1,
         health: 1,
-      };
-
-      const bulletTrail = {
-        type: 'trail',
-        id: `trail${ ++entityIDCounter }`,
-        parts: [],
+        trailId: `trail${ ++entityIDCounter }`,
         color: '#fff9',
-        radius: bullet.radius,
-        life: TrailLife.bullet,
-        health: 1,
       };
 
-      bullet.trailId = bulletTrail.id;
-
-      newEntities.push( bullet, bulletTrail );
+      newEntities.push( bullet );
 
       // ...then recoil...
       vec2.scaleAndAdd( entity.vel, entity.vel, lookVec, -BulletRecoil );
@@ -928,7 +934,7 @@ export function drawEntity( ctx, entity ) {
   else if ( entity.type === 'bullet' ) {
     // Debug the bullet pos
     if ( entity.health > 0 ) {
-      ctx.fillStyle = 'white';
+      ctx.fillStyle = entity.color;
       Util.drawPoint( ctx, entity.pos, entity.radius );
     }
   }
