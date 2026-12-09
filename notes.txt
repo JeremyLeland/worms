@@ -1,5 +1,59 @@
 12/9:
-  - Try having the MaskMap make particles when clearing level (like I did in branch)
+  - DONE: Try having the MaskMap make particles when clearing level (like I did in branch)
+    - This unblocks me for now
+    - Deal with different colored dirt and drawing old entities into dirt later
+  - Weapons/explosives
+    - Test exploding bullets for the moment
+      - Trying to check for bullet death at end of loop and make explosion then
+        - Problem is, bullets keep existing after they "die" so they can show the trail
+        - We should really move the trail somehow
+          - Can we make it a new particle after bullet death?
+    - Then make bullets bounce before exploding
+    - Then make them grenades
+
+  - Should all bullets cause explosions?
+    - Small, shrapnal-less explosions for bullets
+      - Can make damage come from bullet instead of explosion for consistency?
+      - Some explosions inflict damage, some just do physics?
+    - Create the blood particles at point of impact, then let explosion move them?
+    - Just make explosions instant?
+      - at least for the damage and physics impact
+      - can have separate flame/smoke particles if applicable
+
+  - If an explosion only occurs in an instant, does it need an entity type?
+    - Should be able to just do everything when we create the explosion instead
+
+  - Keeping bullets around so we can draw their trail is awkward
+    - Want a way to update these separately
+    - Also have some cases (like rope) where entities need to reference each other
+    - Should all entities have a unique id?
+      - I already do this with rope and player
+      - Could have an id for bullets so their trail can keep updating
+        - or an id for trails so the bullets can update them...one or other
+        - then I can more cleanly kill the bullets
+
+  - I like separating moving from dying
+    - As we do move loop, check various entity type criteria
+      - dieOnWall
+      - dieOnPlayer
+    - So we could bounce off a wall and hit a player, for instance
+    - If it dies, set health to 0 and bail on move loop
+    - Later on, check if entity is dead, and handle explosions and whatnot at that time
+
+  - Can play with {} of entities instead of []
+    - Only fixes the slow-search case
+    - Maybe not a big priority now, but something I've been curious about
+      - delete objects instead of doing the filter?
+        - should be able to delete yourself within the big loop
+        - just can't delete anyone else (make everyone responsible for deleting themselves)
+
+  - Try separating trail particles from main entity
+    - Trails might look smaller than their main entity because they've been updated before being drawn (and thus lost some life)
+    - Ideally, the first frame will draw when they are at full life, so they match the size of their creating entity
+
+  - If I only create blood/dirt/gibs/etc in one place, maybe I don't need separate functions for them
+    - Can just make them inline like I did the bullets
+    - Especially if I'm going to be combining trails with them
 
 12/8:
   - Dirt particles

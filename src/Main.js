@@ -128,7 +128,7 @@ gameCanvas.draw = ( ctx ) => {
   ctx.textAlign = 'left';
 
   ctx.fillText( `Entities: ${ world.entities.length }`, 0, 1 );
-  ctx.fillText( `  - Trails: ${ world.entities.filter( e => e.trail ).length }`, 0, 7 );
+  ctx.fillText( `  - Trails: ${ world.entities.filter( e => e.type === 'trail' ).length }`, 0, 7 );
 }
 
 function drawBar( ctx, bounds, value, fillStyle ) {

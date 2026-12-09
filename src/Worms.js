@@ -54,6 +54,8 @@ export const RopeSpringConstant = 0.0001;
 export const RopeSpringDamping = 0.01;     // Critical Damping: 2 * sqrt( k * m ), trying 0.5 * critical damping
 export const RopeSwingDamping = 0.001;
 
+let entityIDCounter = 0;
+
 export const Terrain = {
   Empty: 0,
   Dirt: 1,
@@ -106,7 +108,6 @@ export function createBlood() {
     vel: [ 0, 0 ],
     radius: 0.2 + Math.random() * 0.55,
     color: `rgb(${ 150 + Math.random() * 100 }, 0, 0 )`,
-    trail: [],
     timeLeft: BloodLifetime,
   };
 }
@@ -118,8 +119,17 @@ export function createDirt() {
     vel: [ 0, 0 ],
     radius: 0.2 + Math.random() * 0.55,
     color: DirtColor,
-    trail: [],
     timeLeft: DirtLifetime,
+  }
+}
+
+export function createExplosion() {
+  return {
+    type: 'explosion',
+    pos: [ 0, 0 ],
+    radius: 0,
+    maxRadius: 50,
+    timeLeft: 300,
   }
 }
 
@@ -150,7 +160,21 @@ export function update( world, dt ) {
       entity.timeLeft -= dt;
     }
 
-    if ( entity.health <= 0 ) {
+    if ( entity.type === 'trail' ) {
+      entity.parts.forEach( part => part.life -= dt );
+
+      // Trim old particles (leave one negative life behind to figure out the tail)
+      const firstNegative = entity.parts.findIndex( e => e.life < 0 );
+
+      // ...unless it's the only one left, then the trail is done
+      if ( firstNegative === 0 ) {
+        // delete entity.parts;    // TODO: Delete entire entity if we move from array to map
+        entity.health = 0;
+      }
+      else if ( firstNegative > 0 ) {
+        entity.parts.splice( firstNegative + 1 );
+      }
+
       return;
     }
 
@@ -203,8 +227,6 @@ export function update( world, dt ) {
 
       entity.radius += dRadius * dt;
       entity.timeLeft -= dt;
-
-      // TOOD: Clear map
 
       return;
     }
@@ -308,6 +330,20 @@ export function update( world, dt ) {
         vec2.scaleAndAdd( other.vel, other.vel, entity.vel, BulletImpactForce );
 
         entity.health = 0;
+
+        // TODO: Do this once at the end if bullet is dead?
+        //       Need to handle the fallout of trails being separate (otherwise we make too many explosions)
+        newEntities.push(
+          Object.assign(
+            createExplosion(),
+            {
+              pos: vec2.clone( entity.pos ),
+              maxRadius: 20,
+              timeLeft: 300,
+            }
+          )
+        );
+
         other.health -= BulletDamage;
 
         const hitAngle = Math.atan2( entity.pos[ 1 ] - other.pos[ 1 ], entity.pos[ 0 ] - other.pos[ 0 ] );
@@ -327,6 +363,17 @@ export function update( world, dt ) {
         //
         if ( entity.type === 'bullet' ) {
           entity.health = 0;
+
+          newEntities.push(
+            Object.assign(
+              createExplosion(),
+              {
+                pos: vec2.clone( entity.pos ),
+                maxRadius: 20,
+                timeLeft: 300,
+              }
+            )
+          );
 
           const dirtParticles = [];
           MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius * 4, Terrain.Empty, dirtParticles, 0.2 );
@@ -418,21 +465,19 @@ export function update( world, dt ) {
       entity.rot += entity.rotVel * dt;
     }
 
-    if ( entity.trail ) {
+    if ( entity.trailId ) {
+      const trail = world.entities.find( e => e.id === entity.trailId );
 
-      // TODO: Only add to trail if actively moving
+      // TODO: Only add to trail if actively moving (or just remove us if we stop moving? maybe that's better)
       // Need friction to actually slow things down before I check this
       // if ( vec2.length( entity.vel ) > 0.01 ) {
-      // Use timeLeft for now
-      if ( entity.timeLeft === undefined || entity.timeLeft > 0 ) {
-        entity.trail.unshift(
-          {
-            pos: vec2.clone( entity.pos ),
-            vel: vec2.clone( entity.vel ),
-            life: TrailLife[ entity.type ],
-          }
-        );
-      }
+      trail?.parts.unshift(
+        {
+          pos: vec2.clone( entity.pos ),
+          vel: vec2.clone( entity.vel ),  // TODO: should this be angle instead of vel? do we actually need the vel?
+          life: trail.life,
+        }
+      );
       // }
     }
 
@@ -449,7 +494,7 @@ export function update( world, dt ) {
               pos: [ ...entity.pos ],
               vel: vec2.scaleAndAdd( [], [ 0.05 * ( Math.random() - 0.5 ), 0.05 * (Math.random() - 0.5 ) ], entity.vel, 0.5 ),//[ 0, 0 ],
             }
-          )
+          ),
         );
 
         entity.delay += 50;
@@ -486,14 +531,28 @@ export function update( world, dt ) {
 
     if ( entity.isShooting && entity.weapon.delay <= 0 ) {
       // Bullet first...
-      newEntities.push( {
+
+      const bullet = {
         type: 'bullet',
         pos: vec2.scaleAndAdd( [], entity.pos, lookVec, entity.radius ),
         vel: vec2.scaleAndAdd( [], entity.vel, lookVec, BulletSpeed ),
         radius: 1,
         health: 1,
-        trail: [],
-      } );
+      };
+
+      const bulletTrail = {
+        type: 'trail',
+        id: `trail${ ++entityIDCounter }`,
+        parts: [],
+        color: '#fff9',
+        radius: bullet.radius,
+        life: TrailLife.bullet,
+        health: 1,
+      };
+
+      bullet.trailId = bulletTrail.id;
+
+      newEntities.push( bullet, bulletTrail );
 
       // ...then recoil...
       vec2.scaleAndAdd( entity.vel, entity.vel, lookVec, -BulletRecoil );
@@ -554,26 +613,6 @@ export function update( world, dt ) {
     }
   } );
 
-  // Update trails
-  // TODO: Why did I make this separate? Something to do with updating trails after entity is dead?
-  //    - Can I make that a more local limit and keep this as part of loop above?
-  world.entities.forEach( entity => {
-    if ( entity.trail ) {
-      entity.trail.forEach( part => part.life -= dt );
-
-      // Trim old particles (leave one negative life behind to figure out the tail)
-      const firstNegative = entity.trail.findIndex( e => e.life < 0 );
-
-      // ...unless it's the only one left, then the trail is done
-      if ( firstNegative === 0 ) {
-        delete entity.trail;
-      }
-      else if ( firstNegative > 0 ) {
-        entity.trail.splice( firstNegative + 1 );
-      }
-    }
-  } );
-
   // Destroy dead players (spread gibs)
   world.entities.forEach( entity => {
     if ( entity.type === 'player' && entity.health <= 0 ) {
@@ -614,7 +653,7 @@ export function update( world, dt ) {
   } );
 
   // Remove expired entities
-  world.entities = world.entities.filter( e => e.health > 0 || e.timeLeft > 0 || e.trail );
+  world.entities = world.entities.filter( e => e.health > 0 || e.timeLeft > 0 );
 
   // Add new entities
   world.entities.push( ...newEntities );
@@ -887,14 +926,6 @@ export function drawEntity( ctx, entity ) {
     ctx.restore();
   }
   else if ( entity.type === 'bullet' ) {
-    if ( entity.trail ) {
-      // Debug the trail points
-      // entity.trail.forEach( p => Util.drawPoint( ctx, p, 1 ) );
-
-      ctx.fillStyle = '#fff9';
-      drawTrail( ctx, entity.trail, entity.radius, TrailLife.bullet );
-    }
-
     // Debug the bullet pos
     if ( entity.health > 0 ) {
       ctx.fillStyle = 'white';
@@ -913,12 +944,6 @@ export function drawEntity( ctx, entity ) {
     ctx.restore();
   }
   else if ( entity.type === 'blood' ) {
-
-    if ( entity.trail ) {
-      ctx.fillStyle = entity.color;
-      drawTrail( ctx, entity.trail, entity.radius, TrailLife.blood );
-    }
-
     ctx.save(); {
       ctx.translate( ...entity.pos );
       ctx.rotate( entity.rot );
@@ -932,12 +957,6 @@ export function drawEntity( ctx, entity ) {
     ctx.restore();
   }
   else if ( entity.type === 'dirt' ) {
-
-    if ( entity.trail ) {
-      ctx.fillStyle = entity.color;
-      drawTrail( ctx, entity.trail, entity.radius, TrailLife.dirt );
-    }
-
     ctx.save(); {
       ctx.translate( ...entity.pos );
       ctx.rotate( entity.rot );
@@ -984,6 +1003,10 @@ export function drawEntity( ctx, entity ) {
   else if ( entity.type === 'rope' ) {
     drawRope( ctx, entity.parentPos, entity.pos );
   }
+  else if ( entity.type === 'trail' ) {
+    ctx.fillStyle = entity.color;
+    drawTrail( ctx, entity.parts, entity.radius, entity.life );
+  }
 }
 
 function drawBar( ctx, bounds, value, fillStyle ) {
@@ -1005,13 +1028,13 @@ function drawRope( ctx, from, to ) {
   // Util.drawLinePixel( ctx, from, to );
 }
 
-function drawTrail( ctx, trail, startRadius, startLife ) {
+function drawTrail( ctx, parts, startRadius, startLife ) {
   // NOTE: store rightPoints in reverse (so we can draw them in order when completing second half of path)
     const leftPoints = [];
     const rightPoints = [];
 
-    for ( let i = 0; i < trail.length; i ++ ) {
-      const part = trail[ i ];
+    for ( let i = 0; i < parts.length; i ++ ) {
+      const part = parts[ i ];
 
       const normal = [ -part.vel[ 1 ], part.vel[ 0 ] ];
       vec2.normalize( normal, normal );
@@ -1022,7 +1045,7 @@ function drawTrail( ctx, trail, startRadius, startLife ) {
       const right = vec2.scaleAndAdd( [], part.pos, normal, radius );
 
       if ( part.life < 0 ) {
-        if ( trail.length > 1 ) {
+        if ( parts.length > 1 ) {
 
           // NOTE: Right points are stored in reverse, so use first instead of last
           const end = Collisions.getLineIntersection( ...left, ...leftPoints.at( -1 ), ...rightPoints.at( 0 ), ...right );
