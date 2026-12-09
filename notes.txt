@@ -1,3 +1,6 @@
+12/9:
+  - Try having the MaskMap make particles when clearing level (like I did in branch)
+
 12/8:
   - Dirt particles
     - Make some when bullets hit a wall

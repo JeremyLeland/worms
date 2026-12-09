@@ -188,9 +188,18 @@ export function update( world, dt ) {
         } );
       }
 
-      // TODO: Spawn dirt particles around perimeter in places that have dirt
+      const dirtParticles = [];
+      MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius, Terrain.Empty, dirtParticles, 0.5 );
 
-      MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius, Terrain.Empty );
+      dirtParticles.forEach( part => {
+        const dirt = Object.assign( createDirt(), part );
+
+        const diff = vec2.subtract( [], part.pos, entity.pos );
+        vec2.normalize( diff, diff );
+
+        dirt.vel = vec2.scale( [], diff, 0.3 );
+        newEntities.push( dirt );
+      } );
 
       entity.radius += dRadius * dt;
       entity.timeLeft -= dt;
@@ -320,12 +329,16 @@ export function update( world, dt ) {
           entity.health = 0;
 
           // TODO: Should these changes be made outside the update?
-          MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius * 4, Terrain.Empty );
+          const dirtParticles = [];
+          MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius * 4, Terrain.Empty, dirtParticles, 0.5 );
 
-          const hitAngle = Math.atan2( entity.vel[ 1 ], entity.vel[ 0 ] ) + Math.PI;
-          const hitSpeed = vec2.length( entity.vel );
+          dirtParticles.forEach( part => {
+            const dirt = Object.assign( createDirt(), part );
+            dirt.vel = vec2.scale( [], entity.vel, -0.2 );
+            newEntities.push( dirt );
+          } );
 
-          newEntities.push( ...getParticlesFromHit( 'dirt', entity.pos, hitAngle, hitSpeed, BulletDamage ) );
+          // newEntities.push( ...getParticlesFromHit( 'dirt', entity.pos, hitAngle, hitSpeed, BulletDamage ) );
 
           break;
         }
