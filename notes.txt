@@ -58,6 +58,10 @@
     - DONE: What if we make it like the gibs, and have them create their own particles?
       - A missle would be doing this anyway with smoke or whatever
 
+  - Trying to line up how an explosion can damage the player, create gibs, and then move all those gibs in different directions
+    - Maybe having the shockwave is good for physics
+    - Just do all the damage and carving out dirt the first frame
+
 12/8:
   - Dirt particles
     - Make some when bullets hit a wall

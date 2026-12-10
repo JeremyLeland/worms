@@ -212,8 +212,23 @@ export function update( world, dt ) {
             }
           }
         } );
+
+        // TODO: Can't decide if I like this better all in one frame or with the shockwave below...
+        const dirtParticles = [];
+        MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.maxRadius, Terrain.Empty, dirtParticles, 0.1 );
+
+        dirtParticles.forEach( part => {
+          const dirt = Object.assign( createDirt(), part );
+
+          const diff = vec2.subtract( [], part.pos, entity.pos );
+          vec2.normalize( diff, diff );
+
+          dirt.vel = vec2.scale( [], diff, 0.3 );
+          newEntities.push( dirt );
+        } );
       }
 
+      /*
       const dirtParticles = [];
       MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius, Terrain.Empty, dirtParticles, 0.1 );
 
@@ -226,6 +241,7 @@ export function update( world, dt ) {
         dirt.vel = vec2.scale( [], diff, 0.3 );
         newEntities.push( dirt );
       } );
+      */
 
       entity.radius += dRadius * dt;
       entity.timeLeft -= dt;
