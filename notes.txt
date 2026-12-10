@@ -8,6 +8,18 @@
     - I could also just make a hitWith( entity ) and hitWall() function that I could call from several places
       - rather than trying to set up the conditions to make gibs later
       - not sure it's any cleaner that way, seems simpler to just make the stuff as we know it's needed
+      - this way, I can do damage, create blood/gib entities, and apply physics to them all in one go
+
+  - Crazy idea
+    - What if the level was a bunch of circles of all the opened up areas?
+      - Every bullet, explosion, dig, etc creates a new circle
+      - Collision test against all these circles to determine our movement
+    - Is this feasible?
+      - How many circles are we talking?
+        - Even if it's a lot, can some sort of acceleration structure help us?
+        - Maybe maintain a grid that each circle belongs to, and ignore the ones that have been completely cleared?
+      - How do we tell when things have been merged?
+        - Will it be hard to know what is solid?
 
 12/9:
   - DONE: Try having the MaskMap make particles when clearing level (like I did in branch)
