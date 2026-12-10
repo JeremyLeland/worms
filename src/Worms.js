@@ -54,6 +54,14 @@ export const RopeSpringConstant = 0.0001;
 export const RopeSpringDamping = 0.01;     // Critical Damping: 2 * sqrt( k * m ), trying 0.5 * critical damping
 export const RopeSwingDamping = 0.001;
 
+const Info = {
+  'bullet': {
+    dieOnPlayerHit: false,
+    dieOnWallHit: false,
+    dieAfterTime: 1000,
+  }
+}
+
 let entityIDCounter = 0;
 
 export const Terrain = {

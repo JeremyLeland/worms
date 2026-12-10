@@ -62,6 +62,12 @@
     - Maybe having the shockwave is good for physics
     - Just do all the damage and carving out dirt the first frame
 
+  - Getting sidetracked by all this
+    - Tomorrow, focus on weapons
+      - make bullet bounce then explode
+      - define multiple weapons, switch between them
+        - rifle, shotgun, grenade launcher
+
 12/8:
   - Dirt particles
     - Make some when bullets hit a wall
