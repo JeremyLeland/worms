@@ -20,11 +20,6 @@ export const GroundSnapDist = 1;
 export const GunLength = 12;
 export const GunHeight = 2;
 
-export const BulletSpeed = 0.5;
-export const BulletRecoil = 0.01;
-export const BulletImpactForce = 0.05;
-export const BulletDamage = 10;
-
 export const GibSpeed = 0.15;
 export const GibLifetime = 5000;
 
@@ -39,6 +34,7 @@ const TrailLife = {
   'blood': 50,
   'bullet': 150,
   'dirt': 50,
+  'grenade': 100,
 };
 
 export const RifleShots = 10;
@@ -56,13 +52,61 @@ export const RopeSwingDamping = 0.001;
 
 const Info = {
   'bullet': {
+    speed: 0.5,
+    recoil: 0.01,
+    impactForce: 0.05,
+    damage: 10,
+
+    dieOnPlayerHit: true,
+    dieOnWallHit: true,
+
+    create: () => {
+      return {
+        type: 'bullet',
+        pos: [ 0, 0 ],
+        vel: [ 0, 0 ],
+        radius: 1,
+        health: 1,
+        trailId: createUniqueID( 'bulletTrail' ),
+        color: '#fff9',
+        trailColor: '#fff5',
+      };
+    }
+  },
+  'grenade': {
+    speed: 0.4,
+    recoil: 0.01,
+
     dieOnPlayerHit: false,
     dieOnWallHit: false,
-    dieAfterTime: 1000,
+
+    explodeInfo: {
+      radius: 20,
+      time: 300,
+      damage: 100,
+    },
+    create: () => {
+      return {
+        type: 'grenade',
+        pos: [ 0, 0 ],
+        vel: [ 0, 0 ],
+        radius: 2,
+        // health: 1,
+        trailId: createUniqueID( 'grenadeTrail' ),
+        color: 'olive',
+        trailColor: 'yellow',
+        trailRadius: 1,
+        timeLeft: 1000,
+      };
+    }
   }
 }
 
 let entityIDCounter = 0;
+
+function createUniqueID( str ) {
+  return `str${ ++entityIDCounter }`;
+}
 
 export const Terrain = {
   Empty: 0,
@@ -117,7 +161,7 @@ export function createBlood() {
     radius: 0.2 + Math.random() * 0.55,
     color: `rgb(${ 150 + Math.random() * 100 }, 0, 0 )`,
     timeLeft: BloodLifetime,
-    trailId: `bloodTrail${ ++entityIDCounter }`,
+    trailId: createUniqueID( 'bloodTrail' ),
   };
 }
 
@@ -129,7 +173,7 @@ export function createDirt() {
     radius: 0.2 + Math.random() * 0.55,
     color: DirtColor,
     timeLeft: DirtLifetime,
-    trailId: `dirtTrail${ ++entityIDCounter }`,
+    trailId: createUniqueID( 'dirtTrail' ),
   }
 }
 
@@ -340,41 +384,44 @@ export function update( world, dt ) {
     //
     // Movement
     //
+    const info = Info[ entity.type ];
 
     let timeLeft = dt;
 
     for ( let step = 0; step < 2; step ++ ) {
 
       let mapHit = getMapHit( world.map, entity, timeLeft );
-      let entityHit = getEntityHit( world.entities, entity, timeLeft );
 
-      if ( entityHit.time < timeLeft && entityHit.time < mapHit.time ) {
-        const other = entityHit.entity;
-        // console.log( 'bullet hit', other );
+      // TODO: Differentiate between damaging player and dying on player hit?
+      // (e.g. projectile that pierces player to hit others)
+      if ( info?.dieOnPlayerHit ) {
+        let entityHit = getEntityHit( world.entities, entity, timeLeft );
 
-        vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, entityHit.time );
-        vec2.scaleAndAdd( other.vel, other.vel, entity.vel, BulletImpactForce );
+        if ( entityHit.time < timeLeft && entityHit.time < mapHit.time ) {
 
-        entity.health = 0;
+          const other = entityHit.entity;
 
-        other.health -= BulletDamage;
+          vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, entityHit.time );
+          vec2.scaleAndAdd( other.vel, other.vel, entity.vel, info.impactForce );
 
-        const hitAngle = Math.atan2( entity.pos[ 1 ] - other.pos[ 1 ], entity.pos[ 0 ] - other.pos[ 0 ] );
-        const hitSpeed = vec2.length( entity.vel );
+          entity.health = 0;
 
-        newEntities.push( ...getParticlesFromHit( other, entity.pos, hitAngle, hitSpeed, BulletDamage ) );
+          other.health -= info.damage;
 
-        break;
+          const hitAngle = Math.atan2( entity.pos[ 1 ] - other.pos[ 1 ], entity.pos[ 0 ] - other.pos[ 0 ] );
+          const hitSpeed = vec2.length( entity.vel );
+
+          newEntities.push( ...getParticlesFromHit( other, entity.pos, hitAngle, hitSpeed, info.damage ) );
+
+          break;
+        }
       }
 
       if ( mapHit.time < timeLeft ) {
         vec2.scaleAndAdd( entity.pos, entity.pos, entity.vel, mapHit.time );
         timeLeft -= mapHit.time;
 
-        //
-        // Some bullets immediately die (so skip everything else)
-        //
-        if ( entity.type === 'bullet' ) {
+        if ( Info[ entity.type ]?.dieOnWallHit ) {
           entity.health = 0;
 
           const dirtParticles = [];
@@ -475,8 +522,8 @@ export function update( world, dt ) {
           type: 'trail',
           id: entity.trailId,
           parts: [],
-          color: entity.color,
-          radius: entity.radius,
+          color: entity.trailColor ?? entity.color,
+          radius: entity.trailRadius ?? entity.radius,
           life: TrailLife[ entity.type ],
           health: 1,
         };
@@ -547,21 +594,20 @@ export function update( world, dt ) {
 
     if ( entity.isShooting && entity.weapon.delay <= 0 ) {
       // Bullet first...
+      const projectileInfo = Info[ 'grenade' ];
 
-      const bullet = {
-        type: 'bullet',
-        pos: vec2.scaleAndAdd( [], entity.pos, lookVec, entity.radius ),
-        vel: vec2.scaleAndAdd( [], entity.vel, lookVec, BulletSpeed ),
-        radius: 1,
-        health: 1,
-        trailId: `trail${ ++entityIDCounter }`,
-        color: '#fff9',
-      };
+      const projectile = Object.assign(
+        projectileInfo.create(),
+        {
+          pos: vec2.scaleAndAdd( [], entity.pos, lookVec, entity.radius ),
+          vel: vec2.scaleAndAdd( [], entity.vel, lookVec, projectileInfo.speed ),
+        }
+      );
 
-      newEntities.push( bullet );
+      newEntities.push( projectile );
 
       // ...then recoil...
-      vec2.scaleAndAdd( entity.vel, entity.vel, lookVec, -BulletRecoil );
+      vec2.scaleAndAdd( entity.vel, entity.vel, lookVec, -projectileInfo.recoil );
 
       // ...then casing (so it includes recoil)
       const isFacingLeft = entity.lookAngle < -Math.PI / 2 || Math.PI / 2 < entity.lookAngle;
@@ -619,56 +665,63 @@ export function update( world, dt ) {
     }
   } );
 
+  // Remove dead entities (adding other entities as needed)
   world.entities.forEach( entity => {
+    if ( entity.health <= 0 || entity.timeLeft <= 0 ) {
 
-    // Explode bullets
-    if ( entity.type === 'bullet' && entity.health <= 0 ) {
-      newEntities.push(
-        Object.assign(
-          createExplosion(),
-          {
-            pos: vec2.clone( entity.pos ),
-            maxRadius: 20,
-            timeLeft: 300,
-          }
-        )
-      );
-    }
+      // Explode bullets
+      const explodeInfo = Info[ entity.type ]?.explodeInfo;
 
-    // Destroy dead players (spread gibs)
-    if ( entity.type === 'player' && entity.health <= 0 ) {
-      for ( let i = 0; i < 50; i ++ ) {
-        const angle = Math.random() * Math.PI * 2;
-        const offset = 0.5 + 0.5 * Math.random();
-
-        const vec = [ Math.cos( angle ), Math.sin( angle ) ];
-
+      if ( explodeInfo ) {
         newEntities.push(
           Object.assign(
-            createBlood(),
+            createExplosion(),
             {
-              vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
-              pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
+              pos: vec2.clone( entity.pos ),
+              maxRadius: explodeInfo.radius,
+              timeLeft: explodeInfo.time,
             }
           )
         );
+
+        // TODO: Shrapnel?
       }
 
-      for ( let i = 0; i < 6; i ++ ) {
-        const angle = Math.random() * Math.PI * 2;
-        const offset = 0.5 + 0.5 * Math.random();
+      // Destroy dead players (spread gibs)
+      if ( entity.type === 'player' ) {
+        for ( let i = 0; i < 50; i ++ ) {
+          const angle = Math.random() * Math.PI * 2;
+          const offset = 0.5 + 0.5 * Math.random();
 
-        const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+          const vec = [ Math.cos( angle ), Math.sin( angle ) ];
 
-        newEntities.push(
-          Object.assign(
-            createGib( entity ),
-            {
-              vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
-              pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
-            }
-          )
-        );
+          newEntities.push(
+            Object.assign(
+              createBlood(),
+              {
+                vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
+                pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
+              }
+            )
+          );
+        }
+
+        for ( let i = 0; i < 6; i ++ ) {
+          const angle = Math.random() * Math.PI * 2;
+          const offset = 0.5 + 0.5 * Math.random();
+
+          const vec = [ Math.cos( angle ), Math.sin( angle ) ];
+
+          newEntities.push(
+            Object.assign(
+              createGib( entity ),
+              {
+                vel: vec2.scaleAndAdd( [], entity.vel, vec, offset * GibSpeed ),
+                pos: vec2.scaleAndAdd( [], entity.pos, vec, offset * entity.radius ),
+              }
+            )
+          );
+        }
       }
     }
   } );
@@ -946,13 +999,6 @@ export function drawEntity( ctx, entity ) {
     }
     ctx.restore();
   }
-  else if ( entity.type === 'bullet' ) {
-    // Debug the bullet pos
-    if ( entity.health > 0 ) {
-      ctx.fillStyle = entity.color;
-      Util.drawPoint( ctx, entity.pos, entity.radius );
-    }
-  }
   else if ( entity.type === 'casing' ) {
     ctx.save(); {
       ctx.translate( ...entity.pos );
@@ -1027,6 +1073,12 @@ export function drawEntity( ctx, entity ) {
   else if ( entity.type === 'trail' ) {
     ctx.fillStyle = entity.color;
     drawTrail( ctx, entity.parts, entity.radius, entity.life );
+  }
+
+  // Placeholder: draw circles for now
+  else {
+    ctx.fillStyle = entity.color;
+    Util.drawPoint( ctx, entity.pos, entity.radius );
   }
 }
 

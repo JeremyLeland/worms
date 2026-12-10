@@ -1,3 +1,14 @@
+12/10:
+  - Make bullets bounce, then explode
+  - Switch between rifle, shotgun, grenade launcher
+
+  - What if I created an array of entities to remove?
+    - instead of checking health, timeLeft, whatever
+    - then I could iterate through the list of entities to remove to see if they need to make gibs or whatever on their way out
+    - I could also just make a hitWith( entity ) and hitWall() function that I could call from several places
+      - rather than trying to set up the conditions to make gibs later
+      - not sure it's any cleaner that way, seems simpler to just make the stuff as we know it's needed
+
 12/9:
   - DONE: Try having the MaskMap make particles when clearing level (like I did in branch)
     - This unblocks me for now
