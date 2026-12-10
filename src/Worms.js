@@ -333,19 +333,6 @@ export function update( world, dt ) {
 
         entity.health = 0;
 
-        // TODO: Do this once at the end if bullet is dead?
-        //       Need to handle the fallout of trails being separate (otherwise we make too many explosions)
-        newEntities.push(
-          Object.assign(
-            createExplosion(),
-            {
-              pos: vec2.clone( entity.pos ),
-              maxRadius: 20,
-              timeLeft: 300,
-            }
-          )
-        );
-
         other.health -= BulletDamage;
 
         const hitAngle = Math.atan2( entity.pos[ 1 ] - other.pos[ 1 ], entity.pos[ 0 ] - other.pos[ 0 ] );
@@ -365,17 +352,6 @@ export function update( world, dt ) {
         //
         if ( entity.type === 'bullet' ) {
           entity.health = 0;
-
-          newEntities.push(
-            Object.assign(
-              createExplosion(),
-              {
-                pos: vec2.clone( entity.pos ),
-                maxRadius: 20,
-                timeLeft: 300,
-              }
-            )
-          );
 
           const dirtParticles = [];
           MaskMap.setTerrainCircle( world.map, entity.pos[ 0 ], entity.pos[ 1 ], entity.radius * 4, Terrain.Empty, dirtParticles, 0.2 );
@@ -619,8 +595,23 @@ export function update( world, dt ) {
     }
   } );
 
-  // Destroy dead players (spread gibs)
   world.entities.forEach( entity => {
+
+    // Explode bullets
+    if ( entity.type === 'bullet' && entity.health <= 0 ) {
+      newEntities.push(
+        Object.assign(
+          createExplosion(),
+          {
+            pos: vec2.clone( entity.pos ),
+            maxRadius: 20,
+            timeLeft: 300,
+          }
+        )
+      );
+    }
+
+    // Destroy dead players (spread gibs)
     if ( entity.type === 'player' && entity.health <= 0 ) {
       for ( let i = 0; i < 50; i ++ ) {
         const angle = Math.random() * Math.PI * 2;

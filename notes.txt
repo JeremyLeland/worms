@@ -47,7 +47,7 @@
         - should be able to delete yourself within the big loop
         - just can't delete anyone else (make everyone responsible for deleting themselves)
 
-  - Try separating trail particles from main entity
+  - DONE: Try separating trail particles from main entity
     - Trails might look smaller than their main entity because they've been updated before being drawn (and thus lost some life)
     - Ideally, the first frame will draw when they are at full life, so they match the size of their creating entity
 
@@ -55,7 +55,7 @@
     - Can just make them inline like I did the bullets
     - Especially if I'm going to be combining trails with them
     - Actually, we make blood in several places, so that's awkward
-    - What if we make it like the gibs, and have them create their own particles?
+    - DONE: What if we make it like the gibs, and have them create their own particles?
       - A missle would be doing this anyway with smoke or whatever
 
 12/8:
