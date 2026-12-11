@@ -21,6 +21,22 @@
       - How do we tell when things have been merged?
         - Will it be hard to know what is solid?
 
+  - Circle Levels
+    - Drawing this with a path is tricky
+      - Use even odd fill rule, but overlapping areas are treated as solid
+      - Don't really need a path, though. Could make a mask, maybe?
+        - Clipping. Seems to have same problem, though.
+      - Can build a rasterized mask and use that to draw dirt image
+        - Don't go down vector rabbithole, I don't actually care that much
+    - Drawing is separate from checking collisions
+      - A test here would be drawing a line from start toward end, stopping at first hit
+        - Find edge of first circle
+        - Check if this is inside any other circle
+        - Find edge of that circle
+        - Repeat?
+      - This is the more interesting test
+        - Focus on this, not the drawing
+
 12/9:
   - DONE: Try having the MaskMap make particles when clearing level (like I did in branch)
     - This unblocks me for now
