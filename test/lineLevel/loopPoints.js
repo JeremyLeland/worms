@@ -8,14 +8,14 @@ const width = 8;
 const height = 6;
 
 let level = [
-  getCirclePoints( [ width / 2, height / 2 ], 2 ),
+  getCirclePoints( [ width / 2, height / 2 ], 2, 3 ),
 ];
 
 const mousePos = [ 0, 0 ];
-const mouseSize = 0.5;
+let mouseSize = 1;
 
 function getCursorPoints() {
-  return getCirclePoints( mousePos, mouseSize, 10, false );
+  return getCirclePoints( mousePos, mouseSize, 3, false );
 }
 
 function getCirclePoints( center, radius, numPoints = 10, clockwise = true ) {
@@ -100,6 +100,16 @@ function getConnectedSplitLines( currentLoops, removePoints ) {
   currentLoops.forEach( currentPoints => {
     const currentLines = getLinkedLoop( currentPoints );
     const removeLines = getLinkedLoop( removePoints );
+
+    const surrounded = currentPoints.every( currentPoint =>
+      removeLines.every( removeLine =>
+        isPointInsideLine( ...currentPoint, ...removeLine.line ) === false
+      )
+    );
+
+    if ( surrounded ) {
+      return;
+    }
 
     for ( let i = 0; i < currentLines.length; i ++ ) {
       const currentLine = currentLines[ i ].line;
@@ -223,6 +233,10 @@ function pointerInput( e ) {
   mousePos[ 0 ] = gameCanvas.getX( e.x );
   mousePos[ 1 ] = gameCanvas.getY( e.y );
 
+  if ( e.deltaY ) {
+    mouseSize += e.deltaY * -0.001;
+  }
+
   if ( e.buttons === 1 ) {
     level = getConnectedSplitLines( level, getCursorPoints() );
   }
@@ -232,6 +246,11 @@ function pointerInput( e ) {
 
 document.addEventListener( 'pointerdown', pointerInput );
 document.addEventListener( 'pointermove', pointerInput );
+document.addEventListener( 'wheel', pointerInput );
+
+function isPointInsideLine( x, y, x1, y1, x2, y2 ) {
+  return ( x - x1 ) * ( y2 - y1 ) + ( y - y1 ) * ( x1 - x2 );
+}
 
 function getLineIntersectionTime( x1, y1, x2, y2, x3, y3, x4, y4 ) {
   const D = ( y4 - y3 ) * ( x2 - x1 ) - ( x4 - x3 ) * ( y2 - y1 );

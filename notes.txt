@@ -1,3 +1,13 @@
+12/15:
+  - Handle cases
+    - Completely inside (hole)
+    - DONE: Completely outisde (remove all)
+    - As we check each line for intersections with other lines, can we detect if it is inside all checked lines?
+      - save totals of inside vs outside?
+        - probably only need to save one of these. outside? If 0 lines are outside, remove the current loop?
+  - Investigate the bug where we add instead of remove
+
+  
 12/14:
   - Splitting loops
     - Array of two infos
@@ -12,6 +22,25 @@
       - Can we insert partial lines into existing lines array?
 
   - If I split at the closest hit first, and add rest of line to end of array, does that mean I can do this in one pass?
+
+  - Got it working nicely with splitting lines and tracking next
+
+  - Have a demo where I can remove things continually
+    - Often works, but sometimes the circle is added instead?
+      - or nearly everything vanishes
+    - NEXT: Investigate further!
+      - Could it be when the intersection is at the exact start/end of a line?
+        - Doesn't seem to be
+    - Remove entirely contains current?
+      - Will need some additional test beyond intersections
+    - Remove enirely contained by current?
+      - Ideally should poke holes in bigger loop
+        - Mostly a drawing question
+          - Will making one giant path of all the loops (and even-odd drawing) handle this for me?
+        - Collision wise, just need to not reject a counter-clockwise loop when entirely contained by bigger loop
+    - Keep track of which remove points are inside loop and which are outside
+      - If all one or all the other, trigger the above cases
+      - Maybe only do these checks if no intersections found (count number of intersections)
 
 12/10:
   - Make bullets bounce, then explode
