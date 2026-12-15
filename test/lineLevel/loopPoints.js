@@ -7,27 +7,42 @@ import { vec2 } from '../../lib/gl-matrix.js';
 const width = 8;
 const height = 6;
 
-const points = [
-  // [ 2,2 ],
-  // [ 6,2 ],
-  // [ 6,5 ],
-  // [ 2,5 ],
-  [ 4, 4 ],
-  [ 6, 4 ],
-  [ 2, 5 ],
-];
+// const points = [
+  // [ 4, 4 ],
+  // [ 6, 4 ],
+  // [ 2, 5 ],
+// ];
+
+const points = getCirclePoints( [ width / 2, height / 2 ], 2 );
 
 const mousePos = [ 0, 0 ];
 const mouseSize = 0.5;
 
 function getCursorPoints() {
-  return [
-    [ mousePos[ 0 ], mousePos[ 1 ] - mouseSize ],
-    [ mousePos[ 0 ] - mouseSize, mousePos[ 1 ] + mouseSize ],
-    // [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] + mouseSize ],
-    // [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] - mouseSize ],
-    [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] + mouseSize ],
-  ];
+  // return [
+  //   [ mousePos[ 0 ], mousePos[ 1 ] - mouseSize ],
+  //   [ mousePos[ 0 ] - mouseSize, mousePos[ 1 ] + mouseSize ],
+  //   // [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] + mouseSize ],
+  //   // [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] - mouseSize ],
+  //   [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] + mouseSize ],
+  // ];
+
+  return getCirclePoints( mousePos, mouseSize, 10, false );
+}
+
+function getCirclePoints( center, radius, numPoints = 10, clockwise = true ) {
+  const points = [];
+
+  for ( let i = 0; i < numPoints; i ++ ) {
+    const angle = ( clockwise ? 1 : -1 ) * ( i / numPoints ) * Math.PI * 2;
+
+    points.push( [
+      center[ 0 ] + Math.cos( angle ) * radius,
+      center[ 1 ] + Math.sin( angle ) * radius,
+    ] );
+  }
+
+  return points;
 }
 
 let newLines = [];
@@ -37,28 +52,39 @@ gameCanvas.setBounds( 0, 0, width, height );
 
 gameCanvas.draw = ( ctx ) => {
 
-  ctx.beginPath();
-  points.forEach( p => ctx.lineTo( ...p ) );
-  ctx.closePath();
+  // ctx.beginPath();
+  // points.forEach( p => ctx.lineTo( ...p ) );
+  // ctx.closePath();
 
-  ctx.fillStyle = '#c71';
-  ctx.fill();
+  // ctx.fillStyle = '#c71';
+  // ctx.fill();
 
   ctx.strokeStyle = 'white';
   ctx.fillStyle = 'white';
   ctx.lineWidth = 0.02;
   drawLines( ctx, points );
-  drawLines( ctx, getCursorPoints() );
+
 
   const colors = [ 'yellow', 'lime', 'cyan', 'purple' ];
 
   newLines.forEach( ( loop, index ) => {
+
+    ctx.beginPath();
+    loop.forEach( p => ctx.lineTo( ...p ) );
+    ctx.closePath();
+
+    ctx.fillStyle = '#c71';
+    ctx.fill();
+
     ctx.strokeStyle = colors[ index % colors.length ];
     ctx.fillStyle = 'red';
 
     drawLines( ctx, loop );
   } );
 
+  ctx.strokeStyle = 'white';
+  ctx.fillStyle = 'white';
+  drawLines( ctx, getCursorPoints() );
 }
 
 function drawLines( ctx, points ) {
