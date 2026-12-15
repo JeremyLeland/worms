@@ -7,26 +7,14 @@ import { vec2 } from '../../lib/gl-matrix.js';
 const width = 8;
 const height = 6;
 
-// const points = [
-  // [ 4, 4 ],
-  // [ 6, 4 ],
-  // [ 2, 5 ],
-// ];
-
-const points = getCirclePoints( [ width / 2, height / 2 ], 2 );
+let level = [
+  getCirclePoints( [ width / 2, height / 2 ], 2 ),
+];
 
 const mousePos = [ 0, 0 ];
 const mouseSize = 0.5;
 
 function getCursorPoints() {
-  // return [
-  //   [ mousePos[ 0 ], mousePos[ 1 ] - mouseSize ],
-  //   [ mousePos[ 0 ] - mouseSize, mousePos[ 1 ] + mouseSize ],
-  //   // [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] + mouseSize ],
-  //   // [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] - mouseSize ],
-  //   [ mousePos[ 0 ] + mouseSize, mousePos[ 1 ] + mouseSize ],
-  // ];
-
   return getCirclePoints( mousePos, mouseSize, 10, false );
 }
 
@@ -45,29 +33,15 @@ function getCirclePoints( center, radius, numPoints = 10, clockwise = true ) {
   return points;
 }
 
-let newLines = [];
-
 const gameCanvas = new GameCanvas();
 gameCanvas.setBounds( 0, 0, width, height );
 
 gameCanvas.draw = ( ctx ) => {
-
-  // ctx.beginPath();
-  // points.forEach( p => ctx.lineTo( ...p ) );
-  // ctx.closePath();
-
-  // ctx.fillStyle = '#c71';
-  // ctx.fill();
-
-  ctx.strokeStyle = 'white';
-  ctx.fillStyle = 'white';
   ctx.lineWidth = 0.02;
-  drawLines( ctx, points );
-
 
   const colors = [ 'yellow', 'lime', 'cyan', 'purple' ];
 
-  newLines.forEach( ( loop, index ) => {
+  level.forEach( ( loop, index ) => {
 
     ctx.beginPath();
     loop.forEach( p => ctx.lineTo( ...p ) );
@@ -120,115 +94,107 @@ function getLinkedLoop( points ) {
   return lines;
 }
 
-function getConnectedSplitLines( currentPoints, removePoints ) {
-  const currentLines = getLinkedLoop( currentPoints );
-  const removeLines = getLinkedLoop( removePoints );
+function getConnectedSplitLines( currentLoops, removePoints ) {
+  const newLoops = [];
 
-  console.log( 'Before' );
-  console.log( currentLines );
-  console.log( removeLines );
+  currentLoops.forEach( currentPoints => {
+    const currentLines = getLinkedLoop( currentPoints );
+    const removeLines = getLinkedLoop( removePoints );
 
-  for ( let i = 0; i < currentLines.length; i ++ ) {
-    const currentLine = currentLines[ i ].line;
+    for ( let i = 0; i < currentLines.length; i ++ ) {
+      const currentLine = currentLines[ i ].line;
 
-    let bestHitIndex, bestHitTime = Infinity;
+      let bestHitIndex, bestHitTime = Infinity;
 
-    for ( let j = 0; j < removeLines.length; j ++ ) {
-      const removeLine = removeLines[ j ].line;
+      for ( let j = 0; j < removeLines.length; j ++ ) {
+        const removeLine = removeLines[ j ].line;
 
-      const hitTime = getLineIntersectionTime( ...currentLine, ...removeLine );
+        const hitTime = getLineIntersectionTime( ...currentLine, ...removeLine );
 
-      if ( hitTime && hitTime < bestHitTime ) {
-        bestHitIndex = j;
-        bestHitTime = hitTime;
+        if ( hitTime && hitTime < bestHitTime ) {
+          bestHitIndex = j;
+          bestHitTime = hitTime;
+        }
+      }
+
+      if ( bestHitTime < Infinity ) {
+        const intersection = [
+          currentLine[ 0 ] + ( currentLine[ 2 ] - currentLine[ 0 ] ) * bestHitTime,
+          currentLine[ 1 ] + ( currentLine[ 3 ] - currentLine[ 1 ] ) * bestHitTime,
+        ];
+
+        const removeLineInfo = removeLines[ bestHitIndex ];
+        const removeLine = removeLineInfo.line;
+
+        // after split
+        const currentAfterSplit = {
+          line: [
+            intersection[ 0 ],
+            intersection[ 1 ],
+            currentLine[ 2 ],
+            currentLine[ 3 ],
+          ],
+          next: currentLines[ i ].next,
+        };
+
+        currentLines.push( currentAfterSplit );
+
+        const removeAfterSplit = {
+          line: [
+            intersection[ 0 ],
+            intersection[ 1 ],
+            removeLine[ 2 ],
+            removeLine[ 3 ],
+          ],
+          next: removeLineInfo.next,
+        };
+
+        removeLines.push( removeAfterSplit );
+
+        // before split
+        currentLine[ 2 ] = intersection[ 0 ];
+        currentLine[ 3 ] = intersection[ 1 ];
+        currentLines[ i ].next = removeAfterSplit;
+
+        removeLine[ 2 ] = intersection[ 0 ];
+        removeLine[ 3 ] = intersection[ 1 ];
+        removeLineInfo.next = currentAfterSplit;
       }
     }
 
-    if ( bestHitTime < Infinity ) {
-      const intersection = [
-        currentLine[ 0 ] + ( currentLine[ 2 ] - currentLine[ 0 ] ) * bestHitTime,
-        currentLine[ 1 ] + ( currentLine[ 3 ] - currentLine[ 1 ] ) * bestHitTime,
-      ];
+    // Build resulting points
+    const unvisited = new Set( currentLines );
 
-      // console.log( hitPoint );
+    for ( let j = 0; j < 100; j ++ ) {
+      const newPoints = [];
 
-      const removeLineInfo = removeLines[ bestHitIndex ];
-      const removeLine = removeLineInfo.line;
+      const visited = new Set();
+      let [ current ] = unvisited;
 
-      // after split
-      const currentAfterSplit = {
-        line: [
-          intersection[ 0 ],
-          intersection[ 1 ],
-          currentLine[ 2 ],
-          currentLine[ 3 ],
-        ],
-        next: currentLines[ i ].next,
-      };
+      for ( let i = 0; i < 100; i ++ ) {
+        newPoints.push( [ current.line[ 0 ], current.line[ 1 ] ] );
 
-      currentLines.push( currentAfterSplit );
+        unvisited.delete( current );
+        visited.add( current );
+        current = current.next;
 
-      const removeAfterSplit = {
-        line: [
-          intersection[ 0 ],
-          intersection[ 1 ],
-          removeLine[ 2 ],
-          removeLine[ 3 ],
-        ],
-        next: removeLineInfo.next,
-      };
+        if ( visited.has( current ) ) {
+          break;
+        }
+      }
 
-      removeLines.push( removeAfterSplit );
+      // Only save clockwise polygons
+      if ( isLoopClockwise( newPoints ) ) {
+        newLoops.push( newPoints );
+      }
 
-      // before split
-      currentLine[ 2 ] = intersection[ 0 ];
-      currentLine[ 3 ] = intersection[ 1 ];
-      currentLines[ i ].next = removeAfterSplit;
-
-      removeLine[ 2 ] = intersection[ 0 ];
-      removeLine[ 3 ] = intersection[ 1 ];
-      removeLineInfo.next = currentAfterSplit;
-    }
-  }
-
-  console.log( 'After' );
-  console.log( currentLines );
-  console.log( removeLines );
-
-  // Build resulting points
-  const newLines = [];
-
-  const unvisited = new Set( currentLines );
-
-  for ( let j = 0; j < 100; j ++ ) {
-    const newPoints = [];
-
-    const visited = new Set();
-    let [ current ] = unvisited;
-
-    for ( let i = 0; i < 100; i ++ ) {
-      newPoints.push( [ current.line[ 0 ], current.line[ 1 ] ] );
-
-      unvisited.delete( current );
-      visited.add( current );
-      current = current.next;
-
-      if ( visited.has( current ) ) {
+      if ( unvisited.size === 0 ) {
         break;
       }
     }
+  } );
 
-    // Only save clockwise polygons
-    if ( isLoopClockwise( newPoints ) ) {
-      newLines.push( newPoints );
-    }
-
-    if ( unvisited.size === 0 ) {
-      break;
-    }
-  }
-
-  return newLines;
+  return newLoops;
 }
 
 function isLoopClockwise( loop ) {
@@ -258,7 +224,7 @@ function pointerInput( e ) {
   mousePos[ 1 ] = gameCanvas.getY( e.y );
 
   if ( e.buttons === 1 ) {
-    newLines = getConnectedSplitLines( points, getCursorPoints() );
+    level = getConnectedSplitLines( level, getCursorPoints() );
   }
 
   gameCanvas.redraw();
