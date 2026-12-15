@@ -30,7 +30,7 @@ function getCursorPoints() {
   ];
 }
 
-let newPoints = [];
+let newLines = [];
 
 const gameCanvas = new GameCanvas();
 gameCanvas.setBounds( 0, 0, width, height );
@@ -50,9 +50,15 @@ gameCanvas.draw = ( ctx ) => {
   drawLines( ctx, points );
   drawLines( ctx, getCursorPoints() );
 
-  ctx.strokeStyle = 'yellow';
-  ctx.fillStyle = 'red';
-  drawLines( ctx, newPoints );
+  const colors = [ 'yellow', 'lime', 'cyan', 'purple' ];
+
+  newLines.forEach( ( loop, index ) => {
+    ctx.strokeStyle = colors[ index % colors.length ];
+    ctx.fillStyle = 'red';
+
+    drawLines( ctx, loop );
+  } );
+
 }
 
 function drawLines( ctx, points ) {
@@ -63,87 +69,6 @@ function drawLines( ctx, points ) {
   points.forEach( point =>
     Util.drawPoint( ctx, point, 0.05 )
   );
-}
-
-function getNewLoops( loop, removePoints ) {
-  const info = [
-    {
-      points: loop,
-      index: 0,
-      visited: new Set(),
-    },
-    {
-      points: removePoints,
-      index: 0,
-      visited: new Set(),
-    },
-  ];
-
-  let thisWhich = 0;
-  let otherWhich = ( thisWhich + 1 ) % 2;
-
-  const newPoints = [];
-
-  for ( let times = 0; times < 2; times ++ ) {
-
-
-    let thisInfo = info[ thisWhich ], otherInfo = info[ otherWhich ];
-
-    // Find first intersection
-    for ( let j = 0; j < thisInfo.points.length; j ++ ) {
-      const thisNextIndex = ( thisInfo.index + 1 ) % thisInfo.points.length;
-      const thisLine = [ ...thisInfo.points[ thisInfo.index ], ...thisInfo.points[ thisNextIndex ] ];
-
-      let bestIndex, bestTime = Infinity;
-
-      for ( let i = 0; i < otherInfo.points.length; i ++ ) {
-        const otherNextIndex = ( otherInfo.index + 1 ) % otherInfo.points.length;
-        const otherLine = [ ...otherInfo.points[ otherInfo.index ], ...otherInfo.points[ otherNextIndex ] ];
-
-        console.log( ` testing ${ thisLine } against ${ otherLine }` );
-
-        const time = getLineIntersectionTime( ...thisLine, ...otherLine );
-
-        if ( time ) {
-          console.log( `  ${ time }` );
-
-          if ( time < bestTime ) {
-            bestTime = time;
-            bestIndex = otherInfo.index;
-          }
-        }
-
-        otherInfo.index = otherNextIndex;
-      }
-
-      console.log( bestIndex, bestTime );
-
-      if ( bestTime < Infinity ) {
-        newPoints.push(
-          [
-            thisLine[ 0 ] + ( thisLine[ 2 ] - thisLine[ 0 ] ) * bestTime,
-            thisLine[ 1 ] + ( thisLine[ 3 ] - thisLine[ 1 ] ) * bestTime,
-          ]
-        );
-
-        otherInfo.index = bestIndex;
-
-        break;
-      }
-      else {
-        newPoints.push( points[ thisNextIndex ] );
-      }
-
-
-      thisInfo.index = thisNextIndex;
-    }
-
-    const nextOtherWhich = thisWhich;
-    thisWhich = otherWhich;
-    otherWhich = nextOtherWhich;
-  }
-
-  return newPoints;
 }
 
 function getLinesFromPoints( points ) {
@@ -245,24 +170,36 @@ function getConnectedSplitLines( currentPoints, removePoints ) {
   console.log( removeLines );
 
   // Build resulting points
-  const newPoints = [];
+  const newLines = [];
 
-  const visited = new Set();
+  const unvisited = new Set( currentLines );
 
-  let current = currentLines[ 0 ];
+  for ( let j = 0; j < 100; j ++ ) {
+    const newPoints = [];
 
-  for ( let i = 0; i < 100; i ++ ) {
-    newPoints.push( [ current.line[ 0 ], current.line[ 1 ] ] );
+    const visited = new Set();
+    let [ current ] = unvisited;
 
-    visited.add( current );
-    current = current.next;
+    for ( let i = 0; i < 100; i ++ ) {
+      newPoints.push( [ current.line[ 0 ], current.line[ 1 ] ] );
 
-    if ( visited.has( current ) ) {
+      unvisited.delete( current );
+      visited.add( current );
+      current = current.next;
+
+      if ( visited.has( current ) ) {
+        break;
+      }
+    }
+
+    newLines.push( newPoints );
+
+    if ( unvisited.size === 0 ) {
       break;
     }
   }
 
-  return newPoints;
+  return newLines;
 }
 
 function pointerInput( e ) {
@@ -270,7 +207,7 @@ function pointerInput( e ) {
   mousePos[ 1 ] = gameCanvas.getY( e.y );
 
   if ( e.buttons === 1 ) {
-    newPoints = getConnectedSplitLines( points, getCursorPoints() );
+    newLines = getConnectedSplitLines( points, getCursorPoints() );
   }
 
   gameCanvas.redraw();
