@@ -1,3 +1,18 @@
+12/14:
+  - Splitting loops
+    - Array of two infos
+      - list of points
+      - current index
+      - visited indices
+
+  - Splitting separate lines
+    - What if we keep track of which lines are connected to other lines
+      - Then update these connections when we make splits?
+    - Do I need to keep links like that, or can we rely on order?
+      - Can we insert partial lines into existing lines array?
+
+  - If I split at the closest hit first, and add rest of line to end of array, does that mean I can do this in one pass?
+
 12/10:
   - Make bullets bounce, then explode
   - Switch between rifle, shotgun, grenade launcher
@@ -36,6 +51,36 @@
         - Repeat?
       - This is the more interesting test
         - Focus on this, not the drawing
+    - This is all well and good for digging out of dirt, but how would we use it for rocks?
+      - Could have rocks be made up of combinations of circles (and do the opposite test)
+      - Could have rocks be made up of lines for more design flexibility
+        - Weird to mix lines and circles
+        - At this point, should we just carve the dirt up with lines? ("circles" that are really hexagons or whatever)
+        - This gets us back to "everything is lines"
+          - Which is probably simpler/more general to represent
+          - Makes carving tougher potentially as we break up lines, though
+
+    - Gonna play with lines instead
+      - Start with a large rectangle
+        - Click to take squares out of it
+          - Advance from there
+      - Does it make more sense to use collection of separate independent lines?
+        - Split the existing and cursor lines wherever there is a collision
+        - Discard the portion of existing line that is inside cursor
+        - Add a line for the portion of cursor that is inside existing loop
+        - ...this sounds way easier than the ordered point loop
+        - ...but how do we draw?
+          - if we need to figure out order, then we have the same problem as loop below
+      - Or loop of connected points?
+        - Need to go back and forth between existing loop and cursor to trace out new lines
+        - Return array of new loop(s) (remove the old loop to replace with these)
+        - Harder to reason about, seems more fragile
+          - But the result is easier to draw, at least as an entire loop
+      - Just try both, see which gets further
+      - Using triangles instead of squares to maybe better check for off-by-1 errors?
+        - It made sense when I made the note, too tired to think through it now...
+        - Also, try long thin triangle that cuts original shape into two pieces
+
 
 12/9:
   - DONE: Try having the MaskMap make particles when clearing level (like I did in branch)
