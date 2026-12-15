@@ -192,7 +192,10 @@ function getConnectedSplitLines( currentPoints, removePoints ) {
       }
     }
 
-    newLines.push( newPoints );
+    // Only save clockwise polygons
+    if ( isLoopClockwise( newPoints ) ) {
+      newLines.push( newPoints );
+    }
 
     if ( unvisited.size === 0 ) {
       break;
@@ -200,6 +203,28 @@ function getConnectedSplitLines( currentPoints, removePoints ) {
   }
 
   return newLines;
+}
+
+function isLoopClockwise( loop ) {
+  // https://en.wikipedia.org/wiki/Curve_orientation
+  let hullPointIndex = 0;
+
+  loop.forEach( ( point, index ) => {
+    const hullPoint = loop[ hullPointIndex ];
+    if ( point[ 0 ] < hullPoint[ 0 ] || ( point[ 0 ] === hullPoint[ 0 ] && point[ 1 ] < hullPoint[ 1 ] ) ) {
+      hullPointIndex = index;
+    }
+  } );
+
+  const a = loop.at( hullPointIndex - 1 );
+  const b = loop[ hullPointIndex ];
+  const c = loop[ ( hullPointIndex + 1 ) % loop.length ];
+
+  const det = ( b[ 0 ] - a[ 0 ] ) * ( c[ 1 ] - a[ 1 ] ) - ( c[ 0 ] - a[ 0 ] ) * ( b[ 1 ] - a[ 1 ] );
+
+  // Supposedly this should be clockwise if det is negative, but I seem to be getting opposite result...
+  // return det < 0;
+  return det > 0;
 }
 
 function pointerInput( e ) {
