@@ -1,3 +1,20 @@
+12/16:
+  - DONE: Take 2 of handling no-intersection cases
+    - DONE: Loop completely inside brush
+    - DONE: Brush completely inside loop
+    - DONE: No overlap
+    - Done for simple case. Will probably need tweaks for cases with multiple existing loops.
+
+  - Need to handle case of filling a hole
+    - Small hole (CCW) loop inside large CW loop
+    - Brush is add (CW)
+    - Brush completely covers hole, but is completely inside large loop
+    - Hole should be removed, but brush should not be placed
+      - Result should be just the large loop
+  - More general case of brush vs multiple loops
+    - Brush should interact with loops it intersects
+    - If no intersection found ever, then see if it should be added or not?
+
 12/15:
   - Handle cases
     - Completely inside (hole)
@@ -40,6 +57,13 @@
     - Make a new version of loopPoints test that will let me see step by step what is linking to what
       - Possibly breaking getConnectSplitLines into helper functions
 
+  - NEXT:
+    - Handle some of the cases above
+      - Loop completely enclosed by brush
+        - Should be able to add several of these
+          - And expand them!
+      - Brush completely enclosed by loop
+      - No overlap between loop and add brush
 
   
 12/14:

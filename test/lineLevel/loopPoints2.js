@@ -13,12 +13,12 @@ const height = 6;
 
 const loopPoints = getCirclePoints( [ width / 2, height / 2 ], 2, 4 );
 
-const mousePos = [ 6, 3 ];
-let mouseSize = 1;
-let isAdd = false;
+const mousePos = [ 4, 3 ];//[ 6, 3 ];
+let mouseSize = 5;//1;
+let shiftDown = false;
 
 function getBrushPoints() {
-  return getCirclePoints( mousePos, mouseSize, 3, isAdd );
+  return getCirclePoints( mousePos, mouseSize, 3, shiftDown );
 }
 
 const gameCanvas = new GameCanvas();
@@ -55,13 +55,15 @@ gameCanvas.draw = ( ctx ) => {
   ctx.lineWidth = 0.03;
   ctx.setLineDash( [] );
 
-  const loopLines = getLinkedLoop( loopPoints );
-  const brushLines = getLinkedLoop( brushPoints );
+  const loopLines = getLinkedLinesFromPoints( loopPoints );
+  const brushLines = getLinkedLinesFromPoints( brushPoints );
 
   // Otherwise, find the intersections and create mix of current and remove loops
   const isLoopClockwise = isClockwise( loopPoints );
   const isBrushClockwise = isClockwise( brushPoints );
   const isAdd = isLoopClockwise === isBrushClockwise;
+
+  let foundIntersection = false;
 
   for ( let i = 0; i < loopLines.length; i ++ ) {
     const loopLine = loopLines[ i ].line;
@@ -80,6 +82,8 @@ gameCanvas.draw = ( ctx ) => {
     }
 
     if ( bestHitTime < Infinity ) {
+      foundIntersection = true;
+
       const intersection = [
         loopLine[ 0 ] + ( loopLine[ 2 ] - loopLine[ 0 ] ) * bestHitTime,
         loopLine[ 1 ] + ( loopLine[ 3 ] - loopLine[ 1 ] ) * bestHitTime,
@@ -148,46 +152,50 @@ gameCanvas.draw = ( ctx ) => {
 
   const newLoops = [];
 
-  // Build resulting points
-  const unvisited = new Set( loopLines );
+  //
+  // Special cases if no intersection
+  //
+  if ( !foundIntersection ) {
+    // Loop completely inside brush
+    const loopInsideBrush = loopPoints.every( loopPoint =>
+      brushLines.every( brushLine =>
+        isPointInsideLine( ...loopPoint, ...brushLine.line ) === isBrushClockwise
+      )
+    );
 
-  for ( let j = 0; j < 100; j ++ ) {
-    const newPoints = [];
-    let validLoop = true;
+    if ( loopInsideBrush ) {
+      // do not add it
 
-    const visited = new Set();
-    let [ current ] = unvisited;
-
-    for ( let i = 0; i < 100; i ++ ) {
-
-      unvisited.delete( current );
-      visited.add( current );
-
-      if ( current.next === null ) {
-        console.log( 'invalid loop, abandonning' );
-        validLoop = false;
-        break;
-      }
-
-      newPoints.push( [ current.line[ 0 ], current.line[ 1 ] ] );
-
-      current = current.next;
-
-      if ( visited.has( current ) ) {
-        break;
+      if ( isAdd ) {
+        newLoops.push( brushPoints );
       }
     }
-
-    // if ( currentLoopClockwise === isClockwise( newPoints ) ) {
-    if ( validLoop ) {
-      newLoops.push( newPoints );
+    else {
+      newLoops.push( loopPoints );
     }
-    // }
 
-    if ( unvisited.size === 0 ) {
-      break;
+    // Brush completely inside loop
+    const brushInsideLoop = brushPoints.every( brushPoint =>
+      loopLines.every( loopLine =>
+        isPointInsideLine( ...brushPoint, ...loopLine.line ) === isLoopClockwise
+      )
+    );
+
+    if ( brushInsideLoop ) {
+      if ( !isAdd ) {
+        newLoops.push( brushPoints );
+      }
+    }
+    else {
+      if ( isAdd ) {
+        newLoops.push( brushPoints );
+      }
     }
   }
+  else {
+    newLoops.push( ...getPointsFromLinkedLines( loopLines ) );
+  }
+
 
   console.log( newLoops );
 
@@ -217,6 +225,79 @@ function drawLines( ctx, points ) {
   );
 }
 
+//
+// Linked lines (references to next)
+//
+
+function getLinesFromPoints( points ) {
+  const lines = [];
+
+  for ( let i = 0; i < points.length; i ++ ) {
+    const curr = points[ i ];
+    const next = points[ ( i + 1 ) % points.length ];
+
+    lines.push( [ ...curr, ...next ] );
+  }
+
+  return lines;
+}
+
+function getLinkedLinesFromPoints( points ) {
+  const lines = getLinesFromPoints( points ).map( e => ( { line: e } ) );
+
+  for ( let i = 0; i < lines.length; i ++ ) {
+    lines[ i ].next = lines[ ( i + 1 ) % lines.length ];
+  }
+
+  return lines;
+}
+
+function getPointsFromLinkedLines( linkedLines ) {
+  const loops = [];
+
+  const unvisited = new Set( linkedLines );
+
+  for ( let j = 0; j < 100; j ++ ) {
+    const points = [];
+    let validLoop = true;
+
+    const visited = new Set();
+    let [ current ] = unvisited;
+
+    for ( let i = 0; i < 100; i ++ ) {
+
+      unvisited.delete( current );
+      visited.add( current );
+
+      if ( current.next === null ) {
+        console.log( 'invalid loop, abandonning' );
+        validLoop = false;
+        break;
+      }
+
+      points.push( [ current.line[ 0 ], current.line[ 1 ] ] );
+
+      current = current.next;
+
+      if ( visited.has( current ) ) {
+        break;
+      }
+    }
+
+    // if ( currentLoopClockwise === isClockwise( newPoints ) ) {
+    if ( validLoop ) {
+      loops.push( points );
+    }
+    // }
+
+    if ( unvisited.size === 0 ) {
+      break;
+    }
+  }
+
+  return loops;
+}
+
 function drawLinkedLines( ctx, linkedLines ) {
   linkedLines.forEach( lineInfo => {
     ctx.lineWidth = 0.03;
@@ -243,29 +324,6 @@ function drawLinkedLines( ctx, linkedLines ) {
       ctx.stroke();
     }
   } );
-}
-
-function getLinesFromPoints( points ) {
-  const lines = [];
-
-  for ( let i = 0; i < points.length; i ++ ) {
-    const curr = points[ i ];
-    const next = points[ ( i + 1 ) % points.length ];
-
-    lines.push( [ ...curr, ...next ] );
-  }
-
-  return lines;
-}
-
-function getLinkedLoop( points ) {
-  const lines = getLinesFromPoints( points ).map( e => ( { line: e } ) );
-
-  for ( let i = 0; i < lines.length; i ++ ) {
-    lines[ i ].next = lines[ ( i + 1 ) % lines.length ];
-  }
-
-  return lines;
 }
 
 function isClockwise( loop ) {
@@ -310,7 +368,7 @@ document.addEventListener( 'pointermove', pointerInput );
 document.addEventListener( 'wheel', pointerInput );
 
 function keyInput( e ) {
-  isAdd = e.shiftKey;
+  shiftDown = e.shiftKey;
 
   gameCanvas.redraw();
 }
@@ -334,7 +392,15 @@ function getCirclePoints( center, radius, numPoints = 10, clockwise = true ) {
 }
 
 function isPointInsideLine( x, y, x1, y1, x2, y2 ) {
-  return ( x - x1 ) * ( y2 - y1 ) + ( y - y1 ) * ( x1 - x2 ) < 0;
+  const val = ( x - x1 ) * ( y2 - y1 ) + ( y - y1 ) * ( x1 - x2 );
+
+  // console.log( 'point', x, y, 'line', x1, y1, x2, y2 );
+  // console.log( 'val', val, 'returning', val < 0 );
+
+  return val < 0;
+
+
+  // return ( x - x1 ) * ( y2 - y1 ) + ( y - y1 ) * ( x1 - x2 ) < 0;
 }
 
 function getLineIntersectionTime( x1, y1, x2, y2, x3, y3, x4, y4 ) {
