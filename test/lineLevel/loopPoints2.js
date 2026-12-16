@@ -11,13 +11,14 @@ import { vec2 } from '../../lib/gl-matrix.js';
 const width = 8;
 const height = 6;
 
-const loopPoints = getCirclePoints( [ width / 2, height / 2 ], 2, 3 );
+const loopPoints = getCirclePoints( [ width / 2, height / 2 ], 2, 4 );
 
-const mousePos = [ 3, 3 ];
+const mousePos = [ 6, 3 ];
 let mouseSize = 1;
+let isAdd = false;
 
 function getBrushPoints() {
-  return getCirclePoints( mousePos, mouseSize, 3 /*, false */ );
+  return getCirclePoints( mousePos, mouseSize, 3, isAdd );
 }
 
 const gameCanvas = new GameCanvas();
@@ -117,7 +118,7 @@ gameCanvas.draw = ( ctx ) => {
           brushLine[ 2 ],
           brushLine[ 3 ],
         ],
-        next: brushLineInfo.next,
+        next: isAdd || isBrushEnteringLoop ? brushLineInfo.next : null,
         color: 'darkred',
       };
 
@@ -126,18 +127,24 @@ gameCanvas.draw = ( ctx ) => {
       // before split
       loopLine[ 2 ] = intersection[ 0 ];
       loopLine[ 3 ] = intersection[ 1 ];
-      loopLines[ i ].next = isBrushEnteringLoop ? null : brushAfterSplit;
+      loopLines[ i ].next = isBrushEnteringLoop === isAdd ? null : brushAfterSplit;
       loopLines[ i ].color = 'green';
 
       brushLine[ 2 ] = intersection[ 0 ];
       brushLine[ 3 ] = intersection[ 1 ];
-      brushLineInfo.next = isBrushEnteringLoop ? loopAfterSplit : null;
+      brushLineInfo.next = isBrushEnteringLoop === isAdd ? loopAfterSplit : null;
       brushLineInfo.color = 'green';
     }
+
+    // drawLinkedLines( ctx, loopLines );
+    // drawLinkedLines( ctx, brushLines );
+
+    // ctx.fillStyle = 'black';
+    // ctx.fillRect( 0, 0, width, height );
   }
 
-  drawLinkedLines( ctx, loopLines );
-  drawLinkedLines( ctx, brushLines );
+  // drawLinkedLines( ctx, loopLines );
+  // drawLinkedLines( ctx, brushLines );
 
   const newLoops = [];
 
@@ -186,12 +193,12 @@ gameCanvas.draw = ( ctx ) => {
 
   newLoops.forEach( ( loop, index ) => {
 
-    // ctx.beginPath();
-    // loop.forEach( p => ctx.lineTo( ...p ) );
-    // ctx.closePath();
+    ctx.beginPath();
+    loop.forEach( p => ctx.lineTo( ...p ) );
+    ctx.closePath();
 
-    // ctx.fillStyle = '#c71';
-    // ctx.fill();
+    ctx.fillStyle = '#c718';
+    ctx.fill();
 
     ctx.strokeStyle = colors[ index % colors.length ];
     ctx.fillStyle = 'red';
@@ -261,172 +268,6 @@ function getLinkedLoop( points ) {
   return lines;
 }
 
-function getConnectedSplitLines( currentLoops, removePoints ) {
-  const newLoops = [];
-
-  currentLoops.forEach( currentPoints => {
-    const currentLines = getLinkedLoop( currentPoints );
-    const removeLines = getLinkedLoop( removePoints );
-
-    // Remove current loop if it is completely surrounded by remove loop
-    // (remove loop has lines facing inward, so we use opposite of "is point inside line")
-    const currentSurrounded = currentPoints.every( currentPoint =>
-      removeLines.every( removeLine =>
-        isPointInsideLine( ...currentPoint, ...removeLine.line ) === false
-      )
-    );
-
-    if ( currentSurrounded ) {
-      console.log( 'current is completely surrounded, removing' );
-      return;
-    }
-
-    // Add removeLoop in its entirety if it is completely surrounded by currentLoop
-    const removeSurrounded = removePoints.every( removePoint =>
-      currentLines.every( currentLine =>
-        isPointInsideLine( ...removePoint, ...currentLine.line ) === true
-      )
-    );
-
-    if ( removeSurrounded ) {
-      console.log( 'remove is completely surrounded!' );
-
-      newLoops.push( currentPoints, removePoints );
-
-      return;
-    }
-
-    // Otherwise, find the intersections and create mix of current and remove loops
-    const currentLoopClockwise = isClockwise( currentPoints );
-    const removeLoopClockwise = isClockwise( removePoints );
-    const isAdd = currentLoopClockwise === removeLoopClockwise;
-
-    for ( let i = 0; i < currentLines.length; i ++ ) {
-      const currentLine = currentLines[ i ].line;
-
-      let bestHitIndex, bestHitTime = Infinity;
-
-      for ( let j = 0; j < removeLines.length; j ++ ) {
-        const removeLine = removeLines[ j ].line;
-
-        const hitTime = getLineIntersectionTime( ...currentLine, ...removeLine );
-
-        if ( hitTime && hitTime < bestHitTime ) {
-          bestHitIndex = j;
-          bestHitTime = hitTime;
-        }
-      }
-
-      if ( bestHitTime < Infinity ) {
-        const intersection = [
-          currentLine[ 0 ] + ( currentLine[ 2 ] - currentLine[ 0 ] ) * bestHitTime,
-          currentLine[ 1 ] + ( currentLine[ 3 ] - currentLine[ 1 ] ) * bestHitTime,
-        ];
-
-        const removeLineInfo = removeLines[ bestHitIndex ];
-        const removeLine = removeLineInfo.line;
-
-        // TODO: Set or clear next's based on whether we are heading into or out of the shape
-        //       Also dependent on isAdd or subtract
-        const removeHeadingOut = isPointInsideLine( removeLine[ 0 ], removeLine[ 1 ], ...currentLine );
-
-        // TODO: Don't clear the next for after split, they may get split again later and still be valid
-
-        // after split
-        const currentAfterSplit = {
-          line: [
-            intersection[ 0 ],
-            intersection[ 1 ],
-            currentLine[ 2 ],
-            currentLine[ 3 ],
-          ],
-          next: removeHeadingOut ? null : currentLines[ i ].next,
-        };
-
-        currentLines.push( currentAfterSplit );
-
-        const removeAfterSplit = {
-          line: [
-            intersection[ 0 ],
-            intersection[ 1 ],
-            removeLine[ 2 ],
-            removeLine[ 3 ],
-          ],
-          next: removeHeadingOut ? removeLineInfo.next : null,
-        };
-
-        removeLines.push( removeAfterSplit );
-
-        // before split
-        currentLine[ 2 ] = intersection[ 0 ];
-        currentLine[ 3 ] = intersection[ 1 ];
-        currentLines[ i ].next = removeHeadingOut ? removeAfterSplit : null;
-
-        removeLine[ 2 ] = intersection[ 0 ];
-        removeLine[ 3 ] = intersection[ 1 ];
-        removeLineInfo.next = removeHeadingOut ? null : currentAfterSplit;
-      }
-    }
-
-    // TODO: Should we remove the lines with nulled out nexts?
-    const activeLines = currentLines.filter( e => e.next !== null )
-
-    console.log( 'currentLine' );
-    console.log( currentLines );
-    console.log( 'removeLines' );
-    console.log( removeLines );
-
-    console.log( 'activeLines' );
-    console.log( activeLines );
-
-    // Build resulting points
-    const unvisited = new Set( activeLines );
-
-    for ( let j = 0; j < 100; j ++ ) {
-      const newPoints = [];
-
-      const visited = new Set();
-      let [ current ] = unvisited;
-
-      for ( let i = 0; i < 100; i ++ ) {
-
-        unvisited.delete( current );
-        visited.add( current );
-
-        // if ( current.next === null ) {
-        //   break;
-        // }
-
-        newPoints.push( [ current.line[ 0 ], current.line[ 1 ] ] );
-
-        current = current.next;
-
-        if ( current === null ) {
-          console.log( 'invalid next!');
-        }
-
-        if ( current === null || visited.has( current ) ) {
-          break;
-        }
-      }
-
-      // if ( currentLoopClockwise === isClockwise( newPoints ) ) {
-        newLoops.push( newPoints );
-      // }
-
-      if ( unvisited.size === 0 ) {
-        break;
-      }
-    }
-
-  } );
-
-  console.log( 'newLoops' );
-  console.log( newLoops );
-
-  return newLoops;
-}
-
 function isClockwise( loop ) {
   // https://en.wikipedia.org/wiki/Curve_orientation
   let hullPointIndex = 0;
@@ -457,9 +298,9 @@ function pointerInput( e ) {
     mouseSize += e.deltaY * -0.001;
   }
 
-  if ( e.buttons === 1 ) {
-    level = getConnectedSplitLines( level, getBrushPoints() );
-  }
+  // if ( e.buttons === 1 ) {
+  //   level = getConnectedSplitLines( level, getBrushPoints() );
+  // }
 
   gameCanvas.redraw();
 }
@@ -467,6 +308,15 @@ function pointerInput( e ) {
 document.addEventListener( 'pointerdown', pointerInput );
 document.addEventListener( 'pointermove', pointerInput );
 document.addEventListener( 'wheel', pointerInput );
+
+function keyInput( e ) {
+  isAdd = e.shiftKey;
+
+  gameCanvas.redraw();
+}
+
+document.addEventListener( 'keydown', keyInput );
+document.addEventListener( 'keyup', keyInput );
 
 function getCirclePoints( center, radius, numPoints = 10, clockwise = true ) {
   const points = [];
