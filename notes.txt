@@ -1,11 +1,45 @@
 12/15:
   - Handle cases
     - Completely inside (hole)
+      Can place them now, but they are removed when the next action is taken
+        - Being removed by counter-clockwise check
+        - How can I only do this to altered shapes?
+        - If no intersections, leave existing shape alone?
+          - Maybe only remove if direction is different from original shape?
+      Maybe clockwise-ness was a red herring
+        - Should I unlink split lines somehow so we don't get the other shapes?
+        - I'm going to need to work with counterclockwise shapes most of the time, if the level is a solid rect with holes in it
+      Maybe it's still right
+        - A "remove" of a counterclockwise is really an add, and should be a different operation
+        - Can check if clockwise-ness matches between shapes and do add or subract
+          - I wanted to try an add, guess I need both anyway
+            - Add will be a clockwise shape
+            - maybe I shouldn't call this "remove" anymore
+              - what about "brush"?
+        - Can't just do convex hull, adds can create new holes (if they link two portrutions of current)
+
     - DONE: Completely outisde (remove all)
     - As we check each line for intersections with other lines, can we detect if it is inside all checked lines?
       - save totals of inside vs outside?
         - probably only need to save one of these. outside? If 0 lines are outside, remove the current loop?
   - Investigate the bug where we add instead of remove
+
+  - Add is really making things complicated
+    - Probably need to generate all possible loops first
+    - Then disregard some based on some criteria (and whether we are add or subtract)
+    - See if they are completely contained by other loops?
+      - Don't think I can know going into it whether a split is part of outside or inside
+        - Actually, I could know whether line is heading into or out of other line
+          - Maybe that's the difference? save the links if it's heading in, remove if heading out? opposite if add?
+            - or something like that?
+
+  - Ugh
+    - I'll need to really break this apart to visually debug it
+      - I think there's something to whether a line is moving into or out of the shape
+      - But I'll need to step by step to see what the hell is going on
+    - Make a new version of loopPoints test that will let me see step by step what is linking to what
+      - Possibly breaking getConnectSplitLines into helper functions
+
 
   
 12/14:
