@@ -5,6 +5,10 @@
     - DONE: No overlap
     - Done for simple case. Will probably need tweaks for cases with multiple existing loops.
 
+  - DONE: Brief detour: drawing the holes
+    - Can I add holes to one big path and draw all at once with even-odd?
+      - yep! I don't even need to specify even/odd, seems to work fine with just the path directions
+
   - Need to handle case of filling a hole
     - Small hole (CCW) loop inside large CW loop
     - Brush is add (CW)

@@ -199,15 +199,21 @@ gameCanvas.draw = ( ctx ) => {
 
   console.log( newLoops );
 
+  // Combined fill
+  const path = new Path2D();
+  newLoops.forEach( loop => {
+    const subpath = new Path2D();
+    loop.forEach( p => subpath.lineTo( ...p ) );
+    subpath.closePath();
+    
+    path.addPath( subpath );
+  } );
+
+  ctx.fillStyle = '#c718';
+  ctx.fill( path );
+
+  // Outlines and points
   newLoops.forEach( ( loop, index ) => {
-
-    ctx.beginPath();
-    loop.forEach( p => ctx.lineTo( ...p ) );
-    ctx.closePath();
-
-    ctx.fillStyle = '#c718';
-    ctx.fill();
-
     ctx.strokeStyle = colors[ index % colors.length ];
     ctx.fillStyle = 'red';
 
