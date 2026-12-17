@@ -19,6 +19,46 @@
     - Brush should interact with loops it intersects
     - If no intersection found ever, then see if it should be added or not?
 
+  - Got expanding holes working, can add holes within larger level
+
+  - NEXT: Merging two existing loops!
+    - Instead of taking the loops one at a time, make all the linked lines at once?
+      - This might also simplify the "completely contained" no-intersection case
+      - Taking everything at once instead of loop by loop
+    - This means I don't have my clockwise information
+      - Do I need to store loop's clockwise-ness with each line somehow?
+        - I can certainly do this to start with
+      - Or does it actually matter? Can I figure out what I need without it?
+        - I'll know if brush is CW or CCW. Is that enough? Or do I really to know loop direction as well?
+
+    - Orphan as we go?
+      - Making linkedLines doubley-linked (have prev as well) may make this easier
+      - If we know as we go which parts of intersection we should keep, maybe we can isolate them
+      - How do we know about loops contained in other loops, though?
+        - These are special cases with this method
+    - Create all loops, then see what should be eliminated?
+      - How would we determine this?
+      - Maybe this way would better handle loops contained by other loops?
+      - Do we check against all other loops to build a heirarchy?
+      - Does this get slow if we are evaluating entire map vs what directly changed by brush?
+      - ** What if we create all shapes, then remove any where all points are completely contained by brush? **
+        - Is that correct? Is it that simple?
+        - This would only work for intersections, otherwise we would remove ourself
+
+    - The idea seems sound. I'm not convinced my isInsideLine is correct
+      - Really, I want to test if points are inside a polygon
+        - Maybe I need to work on this, rather than worrying how far inside lines we are
+          - especially considering the confusion of whether shape is CW or CCW
+            - in both cases, I want within lines, not on the correct side of each line
+      - All my points will either be on the brush lines or outside it
+        - Just test if each point is on line?
+        - No, that's not true. Many points are on line, but some can be inside shape.
+        - Need actual is-point-in-shape test
+          - https://www.researchgate.net/publication/335796456_Modified-Polygon_Method_for_Point-in-Polygon_Problem
+      - Basic idea seems to work with proper pointOnLine and pointInPolygon
+        - NEXT: Still need to re-establish the non-intersecting cases
+
+
 12/15:
   - Handle cases
     - Completely inside (hole)
