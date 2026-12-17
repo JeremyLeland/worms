@@ -7,6 +7,33 @@
         - Whether we add or not depends on properties of the loop closest to us
         - Specifically, the loop with the closest line to 
     - DONE: No overlap
+  - The basic cases seem to work
+    - Why does it keep going haywire?
+      - Double-clicking in same spot does this!!
+        - Which case is it hitting?
+        - Ok, this is a pathological case for a few reasons
+          - A brush trying to add to itself creates an excessively linked set of lines, resulting in a loop of 12 points
+          - The entire created shape fits within the brush, so it is discarded
+          - Need to think about what should actually happen in this case
+          - Could also just try to avoid it, but it comes up a lot while dragging the mouse
+            - which was kinda supposed to be the point of this editor
+        - Why is it getting rid of everything, though?
+
+  - Stepping back for a bit, I've shown that I can modify levels of loops by adding and subtracting from them
+    - However, it's a shit ton of work, and I still haven't made it through all the gotchas to even make a usable editor
+    - Unclear how performant this would be if attempted to use in an actual game
+      - Will still be interesting to play with, but I'd need to get it stable as an editor first
+    - The question is: is it really worth it?
+      - The grid based map I'm currently using is way more stable since parts can be edited independently from each other
+      - It's made the physics weird since it's a bunch of small vertical/horizontal edges instead of a smooth set of lines
+      - But it could also be that my physics are janky regardless because I'm doing something wrong
+      - Would it be easier to try to fix the physics with grids rather than try to figure out all this line loop stuff?
+
+  - I'm kind of feeling like I burned my week on this, and learned it's complicated and fragile
+    - Also, potentailly going to give us lots of little lines in weird places
+      - ...and bigger lines in other places that don't necessarily look that great
+    - It was interesting work. Learned some geometry. May try to fashion some of this into an editor for something later
+      - For right now, I feel like it's a good time to bail.
   
 12/16:
   - DONE: Take 2 of handling no-intersection cases

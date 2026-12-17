@@ -11,12 +11,12 @@ const map = {
   width: width,
   height: height,
   loops: [
-    [ [ 0, 0 ], [ width, 0 ], [ width, height ], [ 0, height ] ],
+    // [ [ 0, 0 ], [ width, 0 ], [ width, height ], [ 0, height ] ],
 
-    // [ [ 3, 2 ], [ 3, 4 ], [ 5, 3 ] ],
+    [ [ 3, 4 ], [ 3, 2 ], [ 5, 3 ] ],
 
-    [ [ 2, 2 ], [ 2, 4 ], [ 3, 3 ] ],
-    [ [ 4, 2 ], [ 4, 4 ], [ 5, 3 ] ],
+    [ [ 7, 4 ], [ 7, 2 ], [ 8, 3 ] ],
+
   ],
 };
 
@@ -34,7 +34,7 @@ gameCanvas.setBounds( 0, 0, width, height );
 gameCanvas.draw = ( ctx ) => {
   ctx.lineWidth = 0.02;
   
-  // map.loops = LoopMap.getLoopsAfterBrush( map.loops, [ [ 2.5, 4 ], [ 2.5, 2 ], [ 4.5, 3 ] ] /*, ctx*/ );
+  // map.loops = LoopMap.getLoopsAfterBrush( map.loops, [ [ 3, 4 ], [ 3, 2 ], [ 5, 3 ] ] , ctx );
 
   LoopMap.drawLoops( ctx, map.loops );
 

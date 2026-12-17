@@ -1,4 +1,3 @@
-import * as Collisions from './common/Collisions.js';
 import * as Util from './common/Util.js';
 
 export function getLoopsAfterBrush( loops, brushPoints, debugCtx ) {
@@ -92,6 +91,8 @@ export function getLoopsAfterBrush( loops, brushPoints, debugCtx ) {
   // Special cases if no intersection
   //
   if ( !foundIntersection ) {
+    console.log( 'No intersections with brush found!' );
+
     const newLoops = [];
 
     let closestContainingLoop = null;
@@ -142,17 +143,7 @@ export function getLoopsAfterBrush( loops, brushPoints, debugCtx ) {
 
     return newLoops.filter( loopPoints => {
 
-      const outsideBrush = loopPoints.find( loopPoint => {
-        const onEdge = brushLines.find( brushLine =>
-          isPointOnLine( ...loopPoint, ...brushLine.line )
-        );
-
-        const inside = isPointInPolygon( ...loopPoint, brushPoints );
-
-        console.log( onEdge, inside );
-
-        return !onEdge && !inside;
-      } );
+      const outsideBrush = loopPoints.find( loopPoint => !isPointInPolygon( ...loopPoint, brushPoints ) );
 
       console.log( 'outside brush: ', outsideBrush );
 
@@ -349,6 +340,12 @@ export function isPointInPolygon( x, y, points ) {
     const yi = points[ i ][ 1 ];
     const xj = points[ j ][ 0 ];
     const yj = points[ j ][ 1 ];
+
+    // TEMP: In this case, specifically include if point is on an edge
+    // Might exclude this for performance reasons in other use cases
+    if ( isPointOnLine( x, y, xi, yi, xj, yj ) ) {
+      return true;
+    }
 
     const intersects =
       ( yi > y ) !== ( yj > y ) &&
