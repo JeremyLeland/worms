@@ -1,3 +1,13 @@
+12/17:
+  - DONE: Non-intersecting cases (again)
+    - DONE: Loop completely inside brush
+    - DONE: Brush completely inside loop
+      - I think we need to figure out which loop is closest to us
+        - We could be within multiple loops
+        - Whether we add or not depends on properties of the loop closest to us
+        - Specifically, the loop with the closest line to 
+    - DONE: No overlap
+  
 12/16:
   - DONE: Take 2 of handling no-intersection cases
     - DONE: Loop completely inside brush

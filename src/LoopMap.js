@@ -1,199 +1,164 @@
+import * as Collisions from './common/Collisions.js';
 import * as Util from './common/Util.js';
 
 export function getLoopsAfterBrush( loops, brushPoints, debugCtx ) {
-  // let foundAnyBrushIntersection = false;
-  // let foundAnyBrushInside = false;
-
   const brushLines = getLinkedLinesFromPoints( brushPoints );
   const isBrushClockwise = isClockwise( brushPoints );
 
   const loopLines = [];
   loops.forEach( loopPoints => loopLines.push( ...getLinkedLinesFromPoints( loopPoints ) ) );
 
-    // const loopLines = getLinkedLinesFromPoints( loopPoints );
-    // const isLoopClockwise = isClockwise( loopPoints );
+  let foundIntersection = false;
 
-    // const isAdd = isLoopClockwise === isBrushClockwise;
+  for ( let i = 0; i < loopLines.length; i ++ ) {
+    const loopLine = loopLines[ i ].line;
 
-    let foundIntersection = false;
+    let bestHitIndex, bestHitTime = Infinity;
 
-    for ( let i = 0; i < loopLines.length; i ++ ) {
-      const loopLine = loopLines[ i ].line;
+    for ( let j = 0; j < brushLines.length; j ++ ) {
+      const brushLine = brushLines[ j ].line;
 
-      let bestHitIndex, bestHitTime = Infinity;
+      const hitTime = getLineIntersectionTime( ...loopLine, ...brushLine );
 
-      for ( let j = 0; j < brushLines.length; j ++ ) {
-        const brushLine = brushLines[ j ].line;
+      if ( hitTime && hitTime < bestHitTime ) {
+        bestHitIndex = j;
+        bestHitTime = hitTime;
+      }
+    }
 
-        const hitTime = getLineIntersectionTime( ...loopLine, ...brushLine );
+    if ( bestHitTime < Infinity ) {
+      foundIntersection = true;
 
-        if ( hitTime && hitTime < bestHitTime ) {
-          bestHitIndex = j;
-          bestHitTime = hitTime;
+      const intersection = [
+        loopLine[ 0 ] + ( loopLine[ 2 ] - loopLine[ 0 ] ) * bestHitTime,
+        loopLine[ 1 ] + ( loopLine[ 3 ] - loopLine[ 1 ] ) * bestHitTime,
+      ];
+
+      const brushLineInfo = brushLines[ bestHitIndex ];
+      const brushLine = brushLineInfo.line;
+
+      // after split
+      const loopAfterSplit = {
+        line: [
+          intersection[ 0 ],
+          intersection[ 1 ],
+          loopLine[ 2 ],
+          loopLine[ 3 ],
+        ],
+        next: loopLines[ i ].next,
+        color: 'darkred',
+      };
+
+      loopLines.push( loopAfterSplit );
+
+      const brushAfterSplit = {
+        line: [
+          intersection[ 0 ],
+          intersection[ 1 ],
+          brushLine[ 2 ],
+          brushLine[ 3 ],
+        ],
+        next: brushLineInfo.next,
+        color: 'darkred',
+      };
+
+      brushLines.push( brushAfterSplit );
+
+      // before split
+      loopLine[ 2 ] = intersection[ 0 ];
+      loopLine[ 3 ] = intersection[ 1 ];
+      loopLines[ i ].next = brushAfterSplit;
+      loopLines[ i ].color = 'green';
+
+      brushLine[ 2 ] = intersection[ 0 ];
+      brushLine[ 3 ] = intersection[ 1 ];
+      brushLineInfo.next = loopAfterSplit;
+      brushLineInfo.color = 'green';
+    }
+
+    if ( debugCtx ) {
+      drawLinkedLines( debugCtx, loopLines );
+      drawLinkedLines( debugCtx, brushLines );
+    }
+
+    // ctx.fillStyle = 'black';
+    // ctx.fillRect( 0, 0, width, height );
+  }
+
+  // drawLinkedLines( ctx, loopLines );
+  // drawLinkedLines( ctx, brushLines );
+
+  //
+  // Special cases if no intersection
+  //
+  if ( !foundIntersection ) {
+    const newLoops = [];
+
+    let closestContainingLoop = null;
+
+    loops.forEach( loopPoints => {
+      const loopInsideBrush = loopPoints.every(
+        loopPoint => isPointInPolygon( ...loopPoint, brushPoints )
+      );
+
+      // Exclude loops completely inside brush
+      if ( !loopInsideBrush ) {
+        newLoops.push( loopPoints );
+      }
+
+      const brushInsideLoop = brushPoints.every(
+        brushPoint => isPointInPolygon( ...brushPoint, loopPoints )
+      );
+
+      if ( brushInsideLoop ) {
+        // See if this loop is contained by our previous loops
+        const loopInsideLoop = closestContainingLoop === null || loopPoints.every(
+          loopPoint => isPointInPolygon( ...loopPoint, closestContainingLoop )
+        );
+
+        if ( loopInsideLoop ) {
+          closestContainingLoop = loopPoints;
         }
       }
+    } );
 
-      if ( bestHitTime < Infinity ) {
-        // foundAnyBrushIntersection = true;
-        foundIntersection = true;
-
-        const intersection = [
-          loopLine[ 0 ] + ( loopLine[ 2 ] - loopLine[ 0 ] ) * bestHitTime,
-          loopLine[ 1 ] + ( loopLine[ 3 ] - loopLine[ 1 ] ) * bestHitTime,
-        ];
-
-        const brushLineInfo = brushLines[ bestHitIndex ];
-        const brushLine = brushLineInfo.line;
-
-        // TODO: Set or clear next's based on whether we are heading into or out of the shape
-        //       Also dependent on isAdd or subtract
-        // const isBrushEnteringLoop = isPointInsideLine( brushLine[ 0 ], brushLine[ 1 ], ...loopLine ) !== isLoopClockwise;
-
-        // if ( debugCtx ) {
-        //   debugCtx.fillStyle = isBrushEnteringLoop ? 'lime' : 'red';
-        //   Util.drawPoint( debugCtx, intersection, 0.05 );
-        // }
-
-        // TODO: Don't clear the next for after split, they may get split again later and still be valid
-
-        // after split
-        const loopAfterSplit = {
-          line: [
-            intersection[ 0 ],
-            intersection[ 1 ],
-            loopLine[ 2 ],
-            loopLine[ 3 ],
-          ],
-          next: loopLines[ i ].next,
-          color: 'darkred',
-        };
-
-        loopLines.push( loopAfterSplit );
-
-        const brushAfterSplit = {
-          line: [
-            intersection[ 0 ],
-            intersection[ 1 ],
-            brushLine[ 2 ],
-            brushLine[ 3 ],
-          ],
-          next: /*isAdd || isBrushEnteringLoop ?*/ brushLineInfo.next /*: null*/,
-          color: 'darkred',
-        };
-
-        brushLines.push( brushAfterSplit );
-
-        // before split
-        loopLine[ 2 ] = intersection[ 0 ];
-        loopLine[ 3 ] = intersection[ 1 ];
-        loopLines[ i ].next = /*isBrushEnteringLoop === isAdd ? null :*/ brushAfterSplit;
-        loopLines[ i ].color = 'green';
-
-        brushLine[ 2 ] = intersection[ 0 ];
-        brushLine[ 3 ] = intersection[ 1 ];
-        brushLineInfo.next = /*isBrushEnteringLoop === isAdd ?*/ loopAfterSplit /*: null*/;
-        brushLineInfo.color = 'green';
+    if ( closestContainingLoop ) {
+      if ( isBrushClockwise !== isClockwise( closestContainingLoop ) ) {
+        newLoops.push( brushPoints );
       }
-
-      if ( debugCtx ) {
-        drawLinkedLines( debugCtx, loopLines );
-        drawLinkedLines( debugCtx, brushLines );
-      }
-
-      // ctx.fillStyle = 'black';
-      // ctx.fillRect( 0, 0, width, height );
-    }
-
-    // drawLinkedLines( ctx, loopLines );
-    // drawLinkedLines( ctx, brushLines );
-
-    //
-    // Special cases if no intersection
-    //
-    if ( !foundIntersection ) {
-    //   // Loop completely inside brush
-    //   const loopInsideBrush = loopPoints.every( loopPoint =>
-    //     brushLines.every( brushLine =>
-    //       isPointInsideLine( ...loopPoint, ...brushLine.line ) === isBrushClockwise
-    //     )
-    //   );
-
-    //   if ( loopInsideBrush ) {
-    //     foundAnyBrushIntersection = true;
-
-    //     // do not add loop
-
-    //     if ( isAdd ) {
-    //       console.log( 'Adding brush points because loop is inside add brush' );
-    //       newLoops.push( brushPoints );
-    //     }
-    //   }
-    //   else {
-    //     newLoops.push( loopPoints );
-    //   }
-
-    //   // Brush completely inside loop
-    //   const brushInsideLoop = brushPoints.every( brushPoint =>
-    //     loopLines.every( loopLine =>
-    //       isPointInsideLine( ...brushPoint, ...loopLine.line ) === isLoopClockwise
-    //     )
-    //   );
-
-    //   if ( brushInsideLoop ) {
-    //     foundAnyBrushInside = true;
-
-    //     // if ( !isAdd ) {
-    //     //   console.log( 'Adding brush points because subtract brush is inside loop' );
-    //     //   newLoops.push( brushPoints );
-    //     // }
-    //   }
-    //   else {
-    //     // if ( isAdd ) {
-    //     //   newLoops.push( brushPoints );
-    //     // }
-    //   }
-
-      return loops.concat( brushPoints );
-
     }
     else {
-
-      // TODO: Get all the loops, then only include ones that have a point outside brush
-      const newLoops = getPointsFromLinkedLines( loopLines );
-
-      return newLoops.filter( loopPoints => {
-
-        const outsideBrush = loopPoints.find( loopPoint => {
-          const onEdge = brushLines.find( brushLine =>
-            // isPointInsideLine( ...loopPoint, ...brushLine.line ) === false
-            isPointOnLine( ...loopPoint, ...brushLine.line )
-          );
-
-          const inside = isPointInPolygon( ...loopPoint, brushPoints );
-
-          console.log( onEdge, inside );
-
-          return !onEdge && !inside;
-        } );
-
-        console.log( 'outside brush: ', outsideBrush );
-
-        return outsideBrush !== undefined;
-      } );
+      if ( isBrushClockwise ) {
+        newLoops.push( brushPoints );
+      }
     }
-  
 
-  // if ( !foundAnyBrushIntersection ) {
-  //   if ( isBrushClockwise ) {
-  //     console.log( 'Adding brush point because brush is clockwise and no overlap found' );
-  //     newLoops.push( brushPoints );
-  //   }
-  //   else if ( foundAnyBrushInside ) {
-  //     console.log( 'Adding brush points because subtract brush is inside loop' );
-  //     newLoops.push( brushPoints );
-  //   }
-  // }
+    return newLoops;
+  }
+  else {
 
+    // Get all the loops, then only include ones that have a point outside brush
+    const newLoops = getPointsFromLinkedLines( loopLines );
+
+    return newLoops.filter( loopPoints => {
+
+      const outsideBrush = loopPoints.find( loopPoint => {
+        const onEdge = brushLines.find( brushLine =>
+          isPointOnLine( ...loopPoint, ...brushLine.line )
+        );
+
+        const inside = isPointInPolygon( ...loopPoint, brushPoints );
+
+        console.log( onEdge, inside );
+
+        return !onEdge && !inside;
+      } );
+
+      console.log( 'outside brush: ', outsideBrush );
+
+      return outsideBrush !== undefined;
+    } );
+  }
 }
 
 export function drawLoops( ctx, loops ) {
@@ -396,6 +361,21 @@ export function isPointInPolygon( x, y, points ) {
 
   return inside;
 }
+
+// function getDistanceFromPolygon( x, y, points ) {
+//   let closestDist = Infinity;
+
+//   for ( let i = 0; i < points.length; i ++ ) {
+//     const curr = points[ i ];
+//     const next = points[ ( i + 1 ) % points.length ];
+
+//     closestDist = Math.min( closestDist, Collisions.pointDistToLineSegment( x, y, ...curr, ...next ) );
+//   }
+
+//   console.log( 'closest dist to polygon: ', closestDist );
+
+//   return closestDist;
+// }
 
 function isPointInsideLine( x, y, x1, y1, x2, y2 ) {
   const val = ( x - x1 ) * ( y2 - y1 ) + ( y - y1 ) * ( x1 - x2 );

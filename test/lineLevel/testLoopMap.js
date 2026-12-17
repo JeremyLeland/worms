@@ -11,12 +11,12 @@ const map = {
   width: width,
   height: height,
   loops: [
-    // [ [ 0, 0 ], [ width, 0 ], [ width, height ], [ 0, height ] ],
+    [ [ 0, 0 ], [ width, 0 ], [ width, height ], [ 0, height ] ],
 
     // [ [ 3, 2 ], [ 3, 4 ], [ 5, 3 ] ],
 
-    [ [ 2, 4 ], [ 2, 2 ], [ 3, 3 ] ],
-    [ [ 4, 4 ], [ 4, 2 ], [ 5, 3 ] ],
+    [ [ 2, 2 ], [ 2, 4 ], [ 3, 3 ] ],
+    [ [ 4, 2 ], [ 4, 4 ], [ 5, 3 ] ],
   ],
 };
 
