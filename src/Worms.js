@@ -37,6 +37,8 @@ const TrailLife = {
   'grenade': 100,
 };
 
+export const DigDelay = 50;
+
 export const RifleShots = 10;
 export const RifleShootDelay = 150;
 export const RifleReloadDelay = 2000;
@@ -129,6 +131,8 @@ export function createPlayer( vals ) {
     radius: 8,
     color: 'gray',
 
+    digDelay: 0,
+
     weapon: {
       type: 'rifle',
       shotsLeft: 10,
@@ -138,14 +142,15 @@ export function createPlayer( vals ) {
 
     lookAngle: 0,
 
+    isDigging: false,
+    isJumping: false,
     isMovingUp: false,
     isMovingLeft: false,
     isMovingDown: false,
     isMovingRight: false,
-    isJumping: false,
+    isReloading: false,
     isShooting: false,
     isShootingRope: false,
-    isDigging: false,
   }
 
   Object.assign( player, vals );
@@ -566,11 +571,21 @@ export function update( world, dt ) {
     }
 
     if ( entity.weapon ) {
+      if ( !entity.weapon.isReloading ) {
+        const weaponNeedsReload = entity.weapon.shotsLeft <= 0;
+        const playerRequestsReload = entity.isReloading && entity.weapon.shotsLeft < RifleShots;
+
+        if ( weaponNeedsReload || playerRequestsReload ) {
+          entity.weapon.delay += RifleReloadDelay;
+          entity.weapon.isReloading = true;
+        }
+      }
+
       if ( entity.weapon.delay > 0 ) {
         entity.weapon.delay -= dt;
 
         if ( entity.weapon.delay <= 0 && entity.weapon.isReloading ) {
-          entity.weapon.shotsLeft += RifleShots;
+          entity.weapon.shotsLeft = RifleShots;
           entity.weapon.isReloading = false;
         }
       }
@@ -629,10 +644,11 @@ export function update( world, dt ) {
       if ( entity.weapon.shotsLeft > 0 ) {
         entity.weapon.delay += RifleShootDelay;
       }
-      else {
-        entity.weapon.delay += RifleReloadDelay;
-        entity.weapon.isReloading = true;
-      }
+      // Try handling this above
+      // else {
+      //   entity.weapon.delay += RifleReloadDelay;
+      //   entity.weapon.isReloading = true;
+      // }
     }
 
     if ( entity.isShootingRope ) {
@@ -658,10 +674,25 @@ export function update( world, dt ) {
       delete entity.rope;
     }
 
-    // TODO: Time delay between digs, like guns?
-    if ( entity.isDigging ) {
+    //
+    // Digging
+    //
+    if ( entity.digDelay > 0 ) {
+      entity.digDelay -= dt;
+    }
+
+    if ( entity.isDigging && entity.digDelay <= 0 ) {
       const digPos = vec2.scaleAndAdd( [], entity.pos, lookVec, PlayerDigDistance );
-      MaskMap.setTerrainCircle( world.map, digPos[ 0 ], digPos[ 1 ], entity.radius * 1.1, Terrain.Empty );
+
+      const dirtParticles = [];
+      MaskMap.setTerrainCircle( world.map, digPos[ 0 ], digPos[ 1 ], entity.radius * 1.1, Terrain.Empty, dirtParticles, 0.1 );
+
+      dirtParticles.forEach( part => {
+        const dirt = Object.assign( createDirt(), part );
+        newEntities.push( dirt );
+      } );
+
+      entity.digDelay += DigDelay;
     }
   } );
 

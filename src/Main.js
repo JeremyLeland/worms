@@ -113,10 +113,10 @@ gameCanvas.draw = ( ctx ) => {
 
   // drawBar( ctx, [ 2, 2, 100, 5 ], player2.health / Worms.PlayerMaxHealth, '#0f08' );
 
-  const weaponValue = player.weapon.isReloading ?
-    1 - ( player.weapon.delay / Worms.RifleReloadDelay ) : player.weapon.shotsLeft / Worms.RifleShots;
+  // const weaponValue = player.weapon.isReloading ?
+  //   1 - ( player.weapon.delay / Worms.RifleReloadDelay ) : player.weapon.shotsLeft / Worms.RifleShots;
 
-  drawBar( ctx, [ 104, 2, 100, 5 ], weaponValue, '#0af8' );
+  // drawBar( ctx, [ 104, 2, 100, 5 ], weaponValue, '#0af8' );
 
   ctx.font = '6px Arial';
   ctx.fillStyle = 'white';
@@ -153,6 +153,7 @@ const Keys = {
   PlayerDown: 's',
   PlayerRight: 'd',
   PlayerJump: ' ',
+  PlayerReload: 'r',
   ToggleUpdates: 'p',
   StepFrame: 'o',
 };
@@ -180,6 +181,8 @@ document.addEventListener( 'keydown', e => {
       player.isMovingRight = true;
     }
   }
+
+  else if ( e.key === Keys.PlayerReload )   player.isReloading = true;
 
   else if ( e.key === Keys.ToggleUpdates )  gameCanvas.toggle();
   else if ( e.key === Keys.StepFrame ) {
@@ -211,6 +214,8 @@ document.addEventListener( 'keyup', e => {
       player.isMovingLeft = true;
     }
   }
+
+  else if ( e.key === Keys.PlayerReload )   player.isReloading = false;
 } );
 
 // keyInput.Actions = {

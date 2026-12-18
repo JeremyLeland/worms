@@ -1,3 +1,31 @@
+12/17:
+  - Investigated line based levels and how to deform them in circleLevels branch
+    - Some interesting work in there for potential level editing in the future
+    - It gets complicated fast, and it's very fragile (because so much of it is dependent on everything else in the level)
+    - The grid is much simpler and more robust because you can change things individually
+  - If I want to improve how physics look, I should explore it further in the grid levels
+    - Make a simple grid curve half-pipe and look at how items should slide down that
+      - Should be able to go up and down halfpipe frictionlessly
+        - Why is it getting slowed down by current setup?
+      - If you can get that working, then implement proper friction
+  - Or just ignore it, say what we have now is good enough, and get back to work on different weapon types
+    - Make grenades look better with z-ordering for trails
+    - Would also affect ropes and the like
+    - z-order per entity or per type?
+      - I think type, for now
+
+  - Small tweaks
+    - DONE: R to reload on demand
+    - DONE: Dig delay
+    - Fix it so we can keep digging with direction changes
+      - Holding both directions digs, moves in whichever direction we're facing?
+
+  - Bigger tweaks
+    - More weapons, switch between
+    - z-order sort before draw
+      - does sort() happen in place, or return new list?
+    - Bot players aim at you and shoot
+
 12/10:
   - Make bullets bounce, then explode
   - Switch between rifle, shotgun, grenade launcher
